@@ -92,8 +92,10 @@ docs/
 ## Docker
 
 ```bash
-docker build -t repo-guardian:dev .   # Multi-stage: golang:1.25 builder + distroless runtime (~19.5MB)
+docker build -t repo-guardian:dev .   # Multi-stage: golang:1.26 builder + distroless runtime
 ```
+
+**`.dockerignore` is an allowlist** (`go.mod`, `go.sum`, `cmd/`, `internal/`, `api/`, minus `*_test.go` and `testdata/`), and the build step bind-mounts that context instead of copying it. A new top-level directory the binary imports or embeds must be added to the allowlist or the image build fails on a missing package. Modules stay a layer (exported to the gha cache); only the Go build cache is a cache mount, which CI runners do not keep.
 
 ## Code Style & Linting
 

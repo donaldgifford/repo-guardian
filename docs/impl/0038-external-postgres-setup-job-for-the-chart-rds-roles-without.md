@@ -655,61 +655,61 @@ Written last so every value name is final.
 <!--docz:tasks:start-->
 #### Tasks
 
-- [ ] 5.1 `docs/operations/aws.md` § Database users: replace "create
+- [x] 5.1 `docs/operations/aws.md` § Database users: replace "create
   them yourself, before the first `helm install`" with a new
   § Database setup Job (anchor `database-setup-job`): what it does,
   the value block, the two modes and when to pick each, the
   `revision` bump on rotation, and that Argo CD needs pruning on to
   remove a superseded Job. Keep the by-hand SQL as a "without the
   Job" alternative, corrected to match what the Job runs.
-- [ ] 5.2 `aws.md` § Credentials via External Secrets Operator: add
+- [x] 5.2 `aws.md` § Credentials via External Secrets Operator: add
   the `ExternalSecret` shape that yields a `username`/`password`
   Secret per role and for the admin, beside the existing DSN one, and
   state that both come from the same Secrets Manager secret.
-- [ ] 5.3 `aws.md` § Connection pooling: state that the setup Job,
+- [x] 5.3 `aws.md` § Connection pooling: state that the setup Job,
   the migrate Job and the API connect to the instance endpoint
   directly and why (CREATE DATABASE and role DDL, goose's session
   advisory lock, the API's session `SET`s); the security-group list
   gains "EKS nodes → the database on 5432 (setup Job)".
-- [ ] 5.4 `aws.md`: RDS specifics the Job depends on: the master user
+- [x] 5.4 `aws.md`: RDS specifics the Job depends on: the master user
   is `rds_superuser`, not a superuser; `rds.force_ssl=1` and
   `sslmode=require`; the Postgres 16+ membership rule and what the Job
   grants itself; whether `database_name` was set makes no difference;
   and that `ALTER ROLE ... PASSWORD` reaches the server as a
   statement, so leave `log_statement` at `none` on this instance
   (OQ7).
-- [ ] 5.5 `docs/operations/v2-onboarding.md` § Controls database
+- [x] 5.5 `docs/operations/v2-onboarding.md` § Controls database
   roles: the `external` bullet points at the Job first and the
   by-hand SQL second; add the read-only login to the SQL block, which
   omits it today.
-- [ ] 5.6 `docs/operations/rds-terraform-variables.md` (OQ8): rewrite
+- [x] 5.6 `docs/operations/rds-terraform-variables.md` (OQ8): rewrite
   the six v1 passages the audit lists for the controls line (the
   migrate Job and its owner DSN, per-role DSNs, `evaluator.dbPoolSize`
   / `remediator.dbPoolSize` in place of `maxConns`, the controls
   tables in the checklist), and note `database_name` may now be left
   unset when the setup Job is on.
-- [ ] 5.7 Same file, § Pinning: change the recommendation from
+- [x] 5.7 Same file, § Pinning: change the recommendation from
   `default_query_exec_mode=simple_protocol` to `exec`, with the
   reason: pgx's `simple_protocol` interpolates parameters into the SQL
   text, so large values exceed RDS Proxy's 16 KB pin threshold, and
   pgx's own documentation says to prefer `exec`. Verify both claims
   against the pinned pgx version's source and the RDS Proxy
   documentation before writing them.
-- [ ] 5.8 `charts/repo-guardian/README.md.gotmpl`: a short "External
+- [x] 5.8 `charts/repo-guardian/README.md.gotmpl`: a short "External
   Postgres setup Job" section linking `aws.md`; run `make helm-docs`
   and commit the regenerated `README.md`. Never edit `README.md`
   directly.
-- [ ] 5.9 `docs/operations/v2-migration.md`: no removed value, so no
+- [x] 5.9 `docs/operations/v2-migration.md`: no removed value, so no
   table change; add one line under the chart values that external mode
   can now provision roles.
-- [ ] 5.10 `CLAUDE.md`: one paragraph under § Release, beside "Chart
+- [x] 5.10 `CLAUDE.md`: one paragraph under § Release, beside "Chart
   hooks under Argo CD": the external setup Job is the one Job that is
   *not* a hook under Argo CD and why (once per change, hashed name, no
   TTL), the `\gset`/`\if` rule (psql variables do not expand in `DO`
   bodies), and the non-superuser integration test.
-- [ ] 5.11 Update the comment in `pgtest.ControlsRoles` to name the
+- [x] 5.11 Update the comment in `pgtest.ControlsRoles` to name the
   setup Job as the third place the role statements live.
-- [ ] 5.12 `make lint-docs` passes (strict mkdocs build; the new
+- [x] 5.12 `make lint-docs` passes (strict mkdocs build; the new
   anchor resolves from `v2-onboarding.md`).
 
 <!--docz:tasks:end-->

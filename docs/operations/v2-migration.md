@@ -244,6 +244,11 @@ The controls line renamed or removed more values since; see [Controls
 chart values](#controls-chart-values). The chart README lists the
 current set.
 
+Chart 2.2.0 adds values and removes none: on `store.postgres.mode:
+external`, `store.postgres.external.setup` can now create the database,
+the controls roles and their grants for you
+([Database setup Job](aws.md#database-setup-job)).
+
 ### HCL
 
 `guardian.hcl` is not read at all on the controls line: the policy is

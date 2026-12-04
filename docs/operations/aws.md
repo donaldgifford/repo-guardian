@@ -88,12 +88,13 @@ schema chain refuses a database that already holds an older schema.
 
 v2 does not connect as one user. Column-level grants are the boundary
 between the evaluator and the remediator, so each role gets its own
-login. Migrations grant to these users and never create them, so on RDS
-you create them yourself, before the first `helm install`.
+login. Migrations grant to these users and never create them. On RDS the
+chart's [database setup Job](#database-setup-job) creates them; the SQL
+to run by hand instead is under [Without the Job](#without-the-job).
 
 | User | Used by | Secret (chart value) | Env var in the pod |
 | --- | --- | --- | --- |
-| `rg_owner` | the migrate Job only: owns the schema, runs `repo-guardian migrate` | `store.postgres.existingSecret` | `STORE_DSN` |
+| `rg_owner` | the migrate Job only: owns the database and its schema, runs `repo-guardian migrate` | `store.postgres.existingSecret` | `STORE_DSN` |
 | `rg_evaluator` | evaluator pods | `store.controls.evaluator.existingSecret` | `STORE_DSN_EVALUATOR` |
 | `rg_remediator` | remediator pods | `store.controls.remediator.existingSecret` | `STORE_DSN_REMEDIATOR` |
 | `rg_all` | `topology: all` pods only (a member of both roles above) | `store.controls.all.existingSecret` | both of the above |
@@ -101,39 +102,211 @@ you create them yourself, before the first `helm install`.
 
 The chart-managed shapes (`baked`, `cnpg`) create the same users for
 you, and call the read-only one `repoguardian_ro`. On `external` the
-names are yours; only the grants matter.
+owner's and the read-only login's names are yours
+(`store.postgres.external.setup.owner.role`, `.readOnly.role`);
+`rg_evaluator`, `rg_remediator` and `rg_all` are fixed, because the
+migrations grant to them by name. Do not name a role `repoguardian_ro`
+on `external`: the migrations grant to a role of that name when one
+exists, and the chart refuses the value.
 
-As the RDS master user, before the first install:
+### Database setup Job
+
+`store.postgres.external.setup` renders one Job that connects to the
+instance as its admin (on RDS, the master user) and, in this order:
+
+1. creates each role that is missing, and sets every login role's
+   password to the one in its Secret;
+2. creates the database when it is missing, owned by the owner role, and
+   re-owns it when it exists under another owner;
+3. in the database, as the owner: grants the application roles `USAGE`
+   on `public`, and gives the read-only login `CONNECT`, `USAGE`,
+   `SELECT` on every existing table and default privileges for the
+   tables the migrations create later.
+
+Every statement is safe to run again. The Job creates no table and runs
+no migration; the migrate Job does that next, as the owner.
+
+```yaml
+store:
+  postgres:
+    mode: external
+    external:
+      setup:
+        enabled: true
+        mode: argocd                       # or helm; required, no default
+        revision: ""                       # change it to run the Job again
+        host: mydb.abc123.us-east-1.rds.amazonaws.com   # the instance, never RDS Proxy
+        port: 5432
+        database: repoguardian             # created when missing
+        admin:
+          existingSecret: repo-guardian-db-admin        # username, password
+        owner:
+          existingSecret: repo-guardian-db-owner-login  # username, password
+        evaluator:
+          existingSecret: repo-guardian-db-evaluator-login
+        remediator:
+          existingSecret: repo-guardian-db-remediator-login
+        readOnly:
+          existingSecret: repo-guardian-db-ro-login
+        # all:                             # topology: all only
+        #   existingSecret: repo-guardian-db-all-login
+  controls:
+    enabled: true                          # required by the setup Job
+```
+
+Each Secret holds two keys, `username` and `password` (rename them with
+`usernameKey` / `passwordKey`). The chart generates no password and
+reads none back from the cluster: every one comes from a Secret you
+supply, normally the same Secrets Manager secret the role's DSN is built
+from ([below](#credentials-via-external-secrets-operator)). The Job
+passes each password to `psql` as a variable, so it is never part of the
+SQL text or a shell string, and nothing prints it.
+
+Before it connects, the Job compares each Secret's `username` with the
+role the chart is about to create and stops when they differ. That
+Secret also feeds the role's DSN, so a mismatch would otherwise set a
+password on one role while the pods log in as another.
+
+Which roles the Job manages:
+
+| Role | Created | Logs in |
+| --- | --- | --- |
+| the owner | always | always (its Secret is required) |
+| `rg_evaluator`, `rg_remediator` | always: the migrations grant to both by name | when its Secret is set; required while that App's `appId` is set on `topology: split` |
+| `rg_all` | `topology: all` only | always there (its Secret is required) |
+| the read-only login | when `readOnly.existingSecret` is set; required while `api.enabled` on `topology: split` | always |
+
+A role with no Secret is created `NOLOGIN` and then left alone.
+
+#### Modes
+
+`mode` has no default; the chart refuses to render the Job without one.
+
+- **`argocd`**: the Job is a plain resource in sync wave 1, ahead of the
+  migrate Job (wave 2) and the workloads (wave 4). It is deliberately
+  not a hook: Argo CD runs a Sync hook on every sync. Instead the Job is
+  named `<release>-repo-guardian-db-setup-<hash>`, where the hash covers
+  the Job's whole spec (the SQL, the role and database names, the image,
+  the host, every Secret name and key) and `revision`. An unchanged Job
+  stays finished and in sync and does not run again; a change renders a
+  new name, which Argo CD creates and runs. Turn on **pruning** for the
+  application, or the superseded Job is left behind as an out-of-sync
+  resource. The Job has no `ttlSecondsAfterFinished`: Argo CD would see
+  the deleted Job as missing and run it again.
+- **`helm`**: the Job is a `pre-install,pre-upgrade` hook with a fixed
+  name, ahead of the migrate hook. It runs on every `helm install` and
+  `helm upgrade`. The Secrets it reads must exist before the install,
+  since a pre-install hook runs before the release's own resources.
+
+Deleting the finished Job by hand is harmless in either mode; at worst
+it runs again and changes nothing.
+
+#### Rotating a password
+
+The Job never sees a Secret's value at render time, so a rotated
+password does not change its name. After the new password has reached
+the Kubernetes Secret:
+
+1. change `store.postgres.external.setup.revision` (any string; a date
+   works) and sync. The Job runs and sets the role's password;
+2. restart that role's workloads, which read their DSN at start
+   ([Gaps and workarounds](#gaps-and-workarounds)).
+
+The Job sets each password to whatever the Kubernetes Secret holds
+when it runs. If a Secrets Manager rotation function also manages one
+of these users, it changes the password in the database itself, so make
+sure External Secrets has synced the new value before a sync that runs
+the Job, or the Job puts the old password back.
+
+#### What the Job depends on, on RDS
+
+- **The master user is not a superuser.** It is a member of
+  `rds_superuser` with `CREATEROLE` and `CREATEDB`, and the Job needs
+  nothing more. On Postgres 16 and later a `CREATEROLE` user gets only
+  `ADMIN` on a role it creates, and creating or re-owning a database
+  for another role requires being able to `SET ROLE` to it. So the Job
+  grants the admin the owner role `WITH SET TRUE, INHERIT FALSE`: the
+  master can act as the owner when it says so, and holds none of the
+  owner's privileges otherwise. Expect to see that membership on the
+  master user.
+- **An existing role must be one the admin may alter.** The Job runs
+  `ALTER ROLE` on every role with a Secret. If a role of one of these
+  names already exists and the admin has no right to alter it, the Job
+  fails there; it does not work around it.
+- **`database_name` in Terraform makes no difference.** With it set,
+  the database exists and the Job re-owns it to the owner; without it,
+  the Job creates it. Either way the Job first connects to
+  `adminDatabase` (`postgres`), which every instance has.
+- **TLS.** `sslmode` defaults to `require`, which an instance with
+  `rds.force_ssl=1` accepts: the connection is encrypted, and the
+  server's certificate is not verified. `verify-ca` and `verify-full`
+  need the RDS CA bundle, which the Job does not mount and the stock
+  image does not carry.
+- **The image** is `store.postgres.baked.image` (the official
+  `postgres` image, for `psql` and `pg_isready`) unless
+  `setup.image` is set. Mirror it to ECR like the others.
+- **Statement logging.** `ALTER ROLE ... PASSWORD` reaches the server
+  as a statement. Leave `log_statement` at `none` (the default) in this
+  instance's parameter group, or the passwords land in the Postgres log
+  and from there in CloudWatch. `log_min_duration_statement` and
+  `pgaudit` can log statement text too; check both before enabling
+  them. Postgres itself redacts nothing here.
+- **Network.** The Job connects from a pod on the EKS nodes straight to
+  the instance on 5432, so the database's security group must admit the
+  nodes (or pods, with security groups for pods), not only the proxy.
+
+The Job waits up to `waitSeconds` (240) for the instance to accept
+connections, inside `activeDeadlineSeconds` (300), then fails; it
+retries `backoffLimit` (6) times.
+
+#### Without the Job
+
+Leave `setup.enabled` off and run this yourself as the RDS master user,
+before the first install. It is what the Job runs, with the passwords
+written in. Run it in `psql`: `\connect` is a psql command.
 
 ```sql
 -- The owner. Not a superuser, so the grants the migrations write bind.
 CREATE ROLE rg_owner LOGIN PASSWORD '...' NOSUPERUSER NOCREATEROLE;
-GRANT ALL ON SCHEMA public TO rg_owner;
 
--- The application users.
+-- The application users. Create both even with one App configured: the
+-- migrations grant to both by name.
 CREATE ROLE rg_evaluator  LOGIN PASSWORD '...' NOSUPERUSER;
 CREATE ROLE rg_remediator LOGIN PASSWORD '...' NOSUPERUSER;
-GRANT USAGE ON SCHEMA public TO rg_evaluator, rg_remediator;
 -- Only for topology: all.
 -- CREATE ROLE rg_all LOGIN PASSWORD '...' NOSUPERUSER IN ROLE rg_evaluator, rg_remediator;
 
 -- The API's read-only login.
 CREATE ROLE rg_api_ro LOGIN PASSWORD '...' NOSUPERUSER;
+
+-- Postgres 16+: the master must be able to SET ROLE to the owner to
+-- create or re-own a database for it.
+GRANT rg_owner TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+
+-- One of the two: the database is missing, or Terraform created it.
+CREATE DATABASE repoguardian OWNER rg_owner;
+-- ALTER DATABASE repoguardian OWNER TO rg_owner;
+
+\connect repoguardian
+SET ROLE rg_owner;
+GRANT ALL ON SCHEMA public TO rg_owner;
+GRANT USAGE ON SCHEMA public TO rg_evaluator, rg_remediator;
 GRANT CONNECT ON DATABASE repoguardian TO rg_api_ro;
 GRANT USAGE ON SCHEMA public TO rg_api_ro;
-```
-
-Then, connected **as `rg_owner`**, give the read-only login every table
-the migrations create now and later:
-
-```sql
+-- As the owner, so the tables its migrations create later are covered.
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO rg_api_ro;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO rg_api_ro;
+RESET ROLE;
 ```
+
+`NOSUPERUSER` is written on `CREATE ROLE` only. On Postgres 16 and later
+a non-superuser cannot name that attribute in `ALTER ROLE`, in either
+direction, so `ALTER ROLE rg_owner NOSUPERUSER` fails for the RDS master
+with "permission denied to alter role".
 
 The row-level-security read policies on the controls tables are
 `PUBLIC`, so plain `SELECT` is enough for the API to see every row.
-Change `repoguardian` to your `database_name`.
+Change `repoguardian` to your database's name.
 
 ### Chart values for external Postgres
 
@@ -158,6 +331,10 @@ api:
     existingSecret: repo-guardian-db-ro             # required on external with split + api
     existingSecretKey: STORE_RO_DSN
 ```
+
+These DSN Secrets are what the pods connect with, and they are needed
+with or without the [database setup Job](#database-setup-job). The Job
+reads a separate `username`/`password` Secret per user and never a DSN.
 
 With `store.controls.enabled: true`, a split evaluator or remediator
 pod gets only its own DSN and no `STORE_DSN`; only the migrate Job keeps
@@ -239,6 +416,49 @@ DSNs can point elsewhere (below). Why the encoding matters, and how a
 mis-encoded password fails:
 [Building the DSN](rds-terraform-variables.md#building-the-dsn).
 
+The [database setup Job](#database-setup-job) reads the same Secrets
+Manager secret through a second `ExternalSecret`, as plain `username`
+and `password` keys rather than a DSN. One source per user means the
+password the Job sets is the password in that user's DSN:
+
+```yaml
+apiVersion: external-secrets.io/v1beta1
+kind: ExternalSecret
+metadata:
+  name: repo-guardian-db-evaluator-login
+  namespace: repo-guardian
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: aws-secrets-manager
+    kind: ClusterSecretStore
+  target:
+    name: repo-guardian-db-evaluator-login
+  data:
+    - secretKey: username
+      remoteRef:
+        key: rds/repo-guardian/evaluator
+        property: username
+    - secretKey: password
+      remoteRef:
+        key: rds/repo-guardian/evaluator
+        property: password
+```
+
+Repeat it for the owner, the remediator and the read-only login, and
+once for the admin from the master user's secret (with
+`manage_master_user_password` RDS keeps that one in Secrets Manager
+itself, as `username` and `password`). No encoding is needed here: the
+Job hands the password to `psql` as a variable, not inside a URL. The
+admin Secret is mounted only into the setup Job's pod.
+
+The `username` in each role's secret must be the role the chart creates
+(`rg_owner`, `rg_evaluator`, `rg_remediator`, your read-only name); the
+Job checks and refuses a mismatch. These users are not created by RDS,
+so create their Secrets Manager secrets yourself (Terraform's
+`random_password` and `aws_secretsmanager_secret_version`) with at
+least `username` and `password`.
+
 ### Connection pooling: RDS Proxy
 
 Put RDS Proxy in front of any of the three Postgres variants for the
@@ -257,8 +477,15 @@ the proxy (`rg_evaluator`, `rg_remediator`). Size the proxy's
 `max_connections_percent` to the sum of the worker pools; the math is
 in [Connection math](scaling.md#connection-math).
 
-Two DSNs do not need the proxy:
+Three things connect to the database directly, not through the proxy:
 
+- **The setup Job** (`store.postgres.external.setup.host`) must be given
+  the instance or cluster writer endpoint. It runs `CREATE DATABASE`
+  and role DDL as the master user and reconnects to the new database
+  mid-session. The proxy has no secret registered for the master user,
+  and a one-off session gains nothing from a pool. The database's
+  security group therefore admits the EKS nodes on 5432 as well as the
+  proxy.
 - **The owner (`STORE_DSN`)** is used only by the migrate Job, a few
   times per release. Goose holds a session-level advisory lock while it
   migrates, which pins a proxy connection for the duration. That is
@@ -390,6 +617,21 @@ store:
   postgres:
     mode: external
     existingSecret: repo-guardian-db-owner
+    external:
+      setup:                               # creates the users and database
+        enabled: true
+        mode: argocd
+        host: repo-guardian.cluster-abc123.us-east-1.rds.amazonaws.com
+        admin:
+          existingSecret: repo-guardian-db-admin
+        owner:
+          existingSecret: repo-guardian-db-owner-login
+        evaluator:
+          existingSecret: repo-guardian-db-evaluator-login
+        remediator:
+          existingSecret: repo-guardian-db-remediator-login
+        readOnly:
+          existingSecret: repo-guardian-db-ro-login
   controls:
     enabled: true
     evaluator:
@@ -414,7 +656,8 @@ Companion AWS resources:
 |---|---|---|
 | Aurora PostgreSQL cluster (or RDS for PostgreSQL, Multi-AZ) | The controls database | `db.r6g.large` writer + 1 reader; storage auto-scaling |
 | RDS Proxy | Pool for the evaluator and remediator | Fronts the writer; one auth secret per worker user; `max_connections_percent` 50–75 |
-| Secrets Manager: `rds/repo-guardian/{owner,evaluator,remediator,api-ro}` | One secret per database user | Rotation on your schedule, see above |
+| Secrets Manager: `rds/repo-guardian/{owner,evaluator,remediator,api-ro}` | One secret per database user; each feeds that user's DSN Secret and its `username`/`password` Secret for the setup Job | Rotation on your schedule, see above |
+| Secrets Manager: the master user's secret | The setup Job's admin login | Managed by RDS with `manage_master_user_password` |
 | Secrets Manager: the two App keys and webhook secrets | `rg-eval-app`, `rg-remediate-app` | Keys rotate by adding a second key on the App registration |
 | ESO ClusterSecretStore `aws-secrets-manager` | Secrets Manager to Kubernetes | IRSA or Pod Identity on ESO's ServiceAccount |
 | Temporal | Workflows, timers, schedules | Yours: Temporal Cloud, or self-hosted with its own database |
@@ -425,7 +668,8 @@ Companion AWS resources:
 Security-group rules:
 
 - EKS nodes → RDS Proxy on 5432 (evaluator, remediator)
-- EKS nodes → the database writer on 5432 (migrate Job, if it skips the proxy)
+- EKS nodes → the database writer on 5432 (the setup Job, always; the
+  migrate Job, if it skips the proxy)
 - EKS nodes → the reader endpoint on 5432 (api, if it uses the reader)
 - RDS Proxy → the database on 5432
 - EKS nodes → the Temporal frontend on 7233

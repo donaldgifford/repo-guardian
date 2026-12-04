@@ -192,6 +192,50 @@ the controls chain to an empty database and never adopts an older
 schema; see `docs/operations/v2-migration.md` for the fresh-install
 cutover.
 
+### External Postgres setup Job
+
+On `store.postgres.mode: external` (Amazon RDS, Aurora, any Postgres the
+chart does not run) the chart creates nothing in the database unless
+`store.postgres.external.setup.enabled` is set. With it, one Job
+connects as the instance's admin and creates the database if it is
+missing, the controls roles, their passwords, and the grants, before
+the migrate Job runs. Every password comes from a Secret you supply
+(`username` and `password` keys); the chart generates none.
+
+```yaml
+store:
+  postgres:
+    mode: external
+    existingSecret: repo-guardian-db-owner       # the owner's DSN, as before
+    external:
+      setup:
+        enabled: true
+        mode: argocd                             # or helm; required
+        host: mydb.abc123.us-east-1.rds.amazonaws.com
+        admin:      {existingSecret: repo-guardian-db-admin}
+        owner:      {existingSecret: repo-guardian-db-owner-login}
+        evaluator:  {existingSecret: repo-guardian-db-evaluator-login}
+        remediator: {existingSecret: repo-guardian-db-remediator-login}
+        readOnly:   {existingSecret: repo-guardian-db-ro-login}
+  controls:
+    enabled: true
+```
+
+`mode` has no default. `argocd` renders a plain resource in sync wave 1
+whose name ends in a hash of its content, so Argo CD runs it once per
+change and not on every sync; turn pruning on so a superseded Job is
+removed. `helm` renders a `pre-install,pre-upgrade` hook. Neither sets a
+TTL. After rotating a password, change `setup.revision` to run the Job
+again, then restart the workloads.
+
+`host` is the database instance's endpoint, never RDS Proxy. The DSN
+Secrets (`store.postgres.existingSecret`, `store.controls.*`,
+`api.roDsn`) are still required: the Job creates the users, the pods
+connect with the DSNs. Baked and CNPG installs are unaffected and
+refuse the setting. The full guide, with the External Secrets shapes
+and what the Job needs from RDS, is
+[docs/operations/aws.md](../../docs/operations/aws.md#database-setup-job).
+
 ### Mode-scoped secret knobs
 
 Each `existingSecret` value is read by exactly one mode:

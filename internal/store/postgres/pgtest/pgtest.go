@@ -218,8 +218,11 @@ type ControlsDSNs struct {
 // ControlsRoles provisions the controls roles the way the chart and the
 // external-database docs do, then returns a DSN for each. Migrations
 // grant to the application roles and never create them, so this runs
-// before any migration, as the admin in dsn. Keep the statements in step
-// with the chart's store-postgres-roles init script.
+// before any migration, as the admin in dsn. The role statements live in
+// three places; keep them in step: here, the chart's baked
+// store-postgres-roles init script and hook Job, and the chart's
+// external setup Job (repo-guardian.externalSetupSQL, IMPL-0038), which
+// TestExternalSetup_* runs against a non-superuser admin.
 func ControlsRoles(tb testing.TB, dsn string) ControlsDSNs {
 	tb.Helper()
 

@@ -1003,7 +1003,9 @@ therefore carries an Argo Sync hook beside its Helm annotations (Argo then
 ignores helm.sh/hook for it), on this ladder:
   0  everything else, unannotated (ServiceAccount, RBAC, ConfigMaps,
      Secrets, the store, Services)
-  1  the controls-roles Job      (Helm weight -5)
+  1  the controls-roles Job (baked, Helm weight -5), or on an external
+     database the setup Job: a plain resource in argocd mode, a hook
+     like the others in helm mode (IMPL-0038)
   2  the migrate Job             (Helm weight 0)
   3  the read-only role Job      (Helm weight 10, post-upgrade)
   4  the Deployments, their PDBs and ScaledObjects
@@ -1307,4 +1309,103 @@ done
 psql --no-psqlrc -v ON_ERROR_STOP=1 -v VERBOSITY=terse {{ include "repo-guardian.externalSetupPasswordVars" . }} <<'SQL'
 {{- include "repo-guardian.externalSetupSQL" . }}
 SQL
+{{- end }}
+
+{{/*
+The external setup Job's `spec`, as one helper so the name hash below
+covers every byte of it. A Job's pod template is immutable, and in
+argocd mode the Job is a plain resource that stays in the cluster: a
+change here under an unchanged name would fail the sync on the immutable
+field instead of running the Job again.
+
+The pod's labels are the selector labels, not the chart labels: those
+carry the chart and app versions, and would rename (and re-run) the Job
+on every chart upgrade that changes nothing it does.
+
+Hardening: uid/gid 999 is the postgres user in the official image (the
+Job needs no particular uid, only a non-root one); no ServiceAccount
+token, psql talks to nothing but the database; a read-only root with an
+in-memory /tmp, where the image's shell spools the SQL heredoc. No
+ttlSecondsAfterFinished in either mode: a TTL deletes the finished Job,
+and Argo CD then sees a missing resource and creates (runs) it again on
+every sync.
+*/}}
+{{- define "repo-guardian.externalSetupSpec" -}}
+{{- $s := .Values.store.postgres.external.setup -}}
+backoffLimit: {{ $s.backoffLimit }}
+activeDeadlineSeconds: {{ $s.activeDeadlineSeconds }}
+template:
+  metadata:
+    labels:
+      {{- include "repo-guardian.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: postgres-setup
+  spec:
+    restartPolicy: Never
+    automountServiceAccountToken: false
+    {{- with .Values.imagePullSecrets }}
+    imagePullSecrets:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 999
+      runAsGroup: 999
+      seccompProfile:
+        type: RuntimeDefault
+    containers:
+      - name: setup
+        image: {{ $s.image | default .Values.store.postgres.baked.image | quote }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+              - ALL
+        command: ["/bin/sh", "-c"]
+        args:
+          - |
+            {{- include "repo-guardian.externalSetupScript" . | nindent 12 }}
+        env:
+          {{- include "repo-guardian.externalSetupEnv" . | nindent 10 }}
+        {{- with $s.resources }}
+        resources:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        volumeMounts:
+          - name: tmp
+            mountPath: /tmp
+    volumes:
+      - name: tmp
+        emptyDir:
+          medium: Memory
+          sizeLimit: 16Mi
+{{- end }}
+
+{{/*
+The first 8 hex characters of a sha256 over the Job's whole spec and
+`revision` (IMPL-0038 OQ3). The spec holds the script (so the SQL, the
+role and database names, the topology's role set), the image, the
+connection settings, every Secret name and key, the deadlines and the
+resources. It holds no Secret value: a rotated password changes nothing
+here, which is what `revision` is for.
+*/}}
+{{- define "repo-guardian.externalSetupHash" -}}
+{{- $s := .Values.store.postgres.external.setup -}}
+{{- printf "%s\n%s" (include "repo-guardian.externalSetupSpec" .) ($s.revision | toString) | sha256sum | trunc 8 -}}
+{{- end }}
+
+{{/*
+The external setup Job's name. argocd mode: a plain resource named by its
+content, so a change makes a new Job (Argo CD runs it in wave 1 and
+prunes the old one) and no change leaves the finished Job in place, in
+sync, not run again. helm mode: a hook Helm deletes and recreates, so a
+fixed name.
+*/}}
+{{- define "repo-guardian.externalSetupName" -}}
+{{- $base := printf "%s-db-setup" (include "repo-guardian.fullname" .) -}}
+{{- if eq .Values.store.postgres.external.setup.mode "argocd" -}}
+{{- printf "%s-%s" $base (include "repo-guardian.externalSetupHash" .) -}}
+{{- else -}}
+{{- $base -}}
+{{- end -}}
 {{- end }}

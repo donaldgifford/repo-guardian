@@ -19,6 +19,14 @@ that can reach the Service. Keep it off the network edge.
 
 Schema migrations ran as the {{ include "repo-guardian.fullname" . }}-migrate hook Job.
 {{- end }}
+{{- if include "repo-guardian.externalSetupEnabled" . }}
+
+Database setup: the {{ include "repo-guardian.externalSetupName" . }} Job created or
+updated the controls roles on {{ .Values.store.postgres.external.setup.host }}.
+After rotating a role's password in its Secret, change
+store.postgres.external.setup.revision so the Job runs again, then
+restart the workloads so they reconnect with the new password.
+{{- end }}
 
 
 Ingress is operator-owned: route external webhook traffic to the

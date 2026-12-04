@@ -411,65 +411,91 @@ superuser except creating that admin.
   characters (`'`, `"`, `$`, `\`, backtick, space, `%`, `;`), and
   return its connection details. The container joins a Docker network
   so a second container can reach it by name.
-- [ ] 2.2 Add a test helper that runs `helm template` with a
+- [x] 2.2 Add a test helper that runs `helm template` with a
   testdata values file (`--show-only
   templates/store-postgres-setup.yaml`), decodes the Job, and returns
   its image, script and env names. A missing `helm` binary fails the
   test, never skips it.
-- [ ] 2.3 Add a helper that runs that script in a container from the
+- [x] 2.3 Add a helper that runs that script in a container from the
   Job's image on the same network, with the Job's env filled from test
   values and the Job's security settings: uid 999, read-only root
   filesystem, tmpfs at `/tmp`, all capabilities dropped. It returns
   the exit code and combined output.
-- [ ] 2.4 `TestExternalSetup_FirstRunCreatesEverything` (database
+- [x] 2.4 `TestExternalSetup_FirstRunCreatesEverything` (database
   absent): the database exists and is owned by the owner; each role
   exists with the expected attributes (`rolsuper`, `rolcreaterole`,
   `rolcanlogin`); `rg_all` is a member of both application roles.
-- [ ] 2.5 `TestExternalSetup_DatabaseAlreadyExists`: the admin creates
+- [x] 2.5 `TestExternalSetup_DatabaseAlreadyExists`: the admin creates
   the database first (as RDS does with `database_name`), so it starts
   owned by the admin; the run succeeds and ownership moves.
-- [ ] 2.6 `TestExternalSetup_IsIdempotent`: run twice, second run
+- [x] 2.6 `TestExternalSetup_IsIdempotent`: run twice, second run
   exits 0, and a catalog snapshot (`pg_roles`, `pg_auth_members`,
   `pg_database.datdba`, `pg_default_acl`, schema ACL) is equal before
   and after.
-- [ ] 2.7 `TestExternalSetup_RotatesAPassword`: run, connect as
+- [x] 2.7 `TestExternalSetup_RotatesAPassword`: run, connect as
   `rg_evaluator`, change that role's password input, run again; the
   old password is refused and the new one connects. Passwords carry
   the hostile characters from 2.1.
-- [ ] 2.8 `TestExternalSetup_MigrationsRunAsOwner`: after the setup,
+- [x] 2.8 `TestExternalSetup_MigrationsRunAsOwner`: after the setup,
   apply the whole controls chain with `postgres.NewControlsMigrator`
   as the owner, then connect as each role and prove its boundary: the
   evaluator and remediator pass `RequireControlsSchema`; the read-only
   login can `SELECT` from a table the migrations created and is
   refused an `INSERT`; `rg_all` can do what both application roles
   can.
-- [ ] 2.9 `TestExternalSetup_ReadOnlySeesLaterTables`: after 2.8, the
+- [x] 2.9 `TestExternalSetup_ReadOnlySeesLaterTables`: after 2.8, the
   owner creates a new table; the read-only login can read it (the
   default privileges took).
-- [ ] 2.10 `TestExternalSetup_OutputHoldsNoPassword`: on a successful
+- [x] 2.10 `TestExternalSetup_OutputHoldsNoPassword`: on a successful
   run and on a forced failure (an unreachable role membership, or a
   bad identifier), the container output contains none of the
   passwords.
-- [ ] 2.11 `TestExternalSetup_SplitTopologyHasNoRgAll` and the
+- [x] 2.11 `TestExternalSetup_SplitTopologyHasNoRgAll` and the
   no-read-only-Secret case: the roles OQ6 says are not created are
   absent.
-- [ ] 2.11a `TestExternalSetup_RefusesAMismatchedUsername`: a role
+- [x] 2.11a `TestExternalSetup_RefusesAMismatchedUsername`: a role
   Secret whose `username` differs from the chart's role name makes the
   script exit non-zero before any SQL; no role and no database was
   created, and the output names the role.
-- [ ] 2.12 Fix whatever 2.4–2.11 find in the Phase 1 SQL, and record
+- [x] 2.12 Fix whatever 2.4–2.11 find in the Phase 1 SQL, and record
   each Postgres 16+ finding (membership `SET`/`INHERIT` options, what
   `ALTER DATABASE OWNER` and `ALTER DEFAULT PRIVILEGES` needed) in the
   helper's comment.
-- [ ] 2.13 Prove the suite is not vacuous
+  Findings, all recorded in `_helpers.tpl`:
+  (i) the first run failed on `ALTER ROLE ... NOSUPERUSER` with
+  "permission denied to alter role": on Postgres 16+ only a superuser
+  may name the SUPERUSER attribute in `ALTER ROLE`, in either
+  direction. The external role list names no `NOSUPERUSER` (the baked
+  list, run by a superuser, is unchanged). The by-hand SQL in the
+  docs uses `CREATE ROLE ... NOSUPERUSER`, which is allowed; 5.1 and
+  5.5 keep it to `CREATE`.
+  (ii) creating or re-owning the database needs `GRANT <owner> TO
+  CURRENT_USER WITH SET TRUE`; without it both fail with "must be able
+  to SET ROLE".
+  (iii) the conditional re-own and the `SET ROLE <owner>` block from
+  1.5 hold as written.
+  The by-name test in 2.11 is
+  `TestExternalSetup_CreatesOnlyTheRolesTheTopologyNeeds`, three
+  subtests.
+- [x] 2.13 Prove the suite is not vacuous
   ([[feedback-verify-test-non-vacuous]]): remove the `GRANT <owner> TO
   CURRENT_USER` line and confirm 2.5 fails; remove the `ALTER ROLE ...
   PASSWORD` line and confirm 2.7 fails; remove the default-privileges
   line and confirm 2.9 fails. Restore each.
-- [ ] 2.14 CI: add `azure/setup-helm` to the `test-integration` job
+  Done 2026-12-04. Without the self-grant every test that runs the
+  Job fails ("must be able to SET ROLE"). With the password reset
+  only on creation, `RotatesAPassword` fails ("the old password still
+  logs in") and so does the forced-failure case of 2.10. Without the
+  default privileges, `ReadOnlySeesLaterTables` and
+  `MigrationsRunAsOwner` fail on "permission denied for table". One
+  thing the suite does not prove: `VERBOSITY=terse` is not what keeps
+  the password out of the output in 2.10's failure (psql prints no
+  statement text for a permission error at default verbosity either);
+  it stays as cover for errors that carry a position.
+- [x] 2.14 CI: add `azure/setup-helm` to the `test-integration` job
   and add `needs.changes.outputs.helm == 'true'` to its `if:`, so a
   chart change runs the test.
-- [ ] 2.15 `make test-integration` passes locally.
+- [x] 2.15 `make test-integration` passes locally.
 
 <!--docz:tasks:end-->
 
@@ -497,40 +523,40 @@ content hash in the name, no TTL, a hardened pod.
 <!--docz:tasks:start-->
 #### Tasks
 
-- [ ] 3.1 `repo-guardian.externalSetupHash`: the first 8 hex
+- [x] 3.1 `repo-guardian.externalSetupHash`: the first 8 hex
   characters of a sha256 over the rendered script, `revision`, and
   every other value that reaches the Job's spec: image, host, port,
   admin database, `sslmode`, Secret names and keys, resources,
   deadlines (OQ3).
-- [ ] 3.2 `mode: argocd`: name `<fullname>-db-setup-<hash>`, annotation
+- [x] 3.2 `mode: argocd`: name `<fullname>-db-setup-<hash>`, annotation
   `argocd.argoproj.io/sync-wave: "1"`, no `argocd.argoproj.io/hook`,
   no `helm.sh/hook`, no `ttlSecondsAfterFinished`. A comment in the
   template says why each of the three is absent.
-- [ ] 3.3 `mode: helm`: name `<fullname>-db-setup`, `helm.sh/hook:
+- [x] 3.3 `mode: helm`: name `<fullname>-db-setup`, `helm.sh/hook:
   pre-install,pre-upgrade`, weight `-5`, delete policy
   `before-hook-creation,hook-succeeded`, plus `argoHook "1"` so an
   Argo CD user who picks this mode still gets an ordered (every-sync)
   run instead of a PreSync one.
-- [ ] 3.4 Pod: `restartPolicy: Never`, `automountServiceAccountToken:
+- [x] 3.4 Pod: `restartPolicy: Never`, `automountServiceAccountToken:
   false`, no `serviceAccountName`, `imagePullSecrets` from values,
   pod `securityContext` `runAsNonRoot: true`, uid/gid 999,
   `seccompProfile: RuntimeDefault`.
-- [ ] 3.5 Container: `readOnlyRootFilesystem: true`,
+- [x] 3.5 Container: `readOnlyRootFilesystem: true`,
   `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]`, an
   `emptyDir` (`medium: Memory`, small `sizeLimit`) at `/tmp`,
   `resources` from values.
-- [ ] 3.6 `backoffLimit` and `activeDeadlineSeconds` from values.
-- [ ] 3.7 Labels: the chart labels plus
+- [x] 3.6 `backoffLimit` and `activeDeadlineSeconds` from values.
+- [x] 3.7 Labels: the chart labels plus
   `app.kubernetes.io/component: postgres-setup` on the Job and pod.
-- [ ] 3.8 Update the ladder comment above `argoHook` in
+- [x] 3.8 Update the ladder comment above `argoHook` in
   `_helpers.tpl`: wave 1 is "the controls-roles Job (baked) or the
   external setup Job".
-- [ ] 3.9 Add the Job to `NOTES.txt` when enabled: its name, and that
+- [x] 3.9 Add the Job to `NOTES.txt` when enabled: its name, and that
   a rotation needs a `revision` bump and a workload restart.
-- [ ] 3.10 Re-run the Phase 2 suite; 2.3 already applies the same
+- [x] 3.10 Re-run the Phase 2 suite; 2.3 already applies the same
   security settings, so the read-only root is proven against the real
   image.
-- [ ] 3.11 `helm template ... | grep -E '^kind:|^  namespace:'` shows
+- [x] 3.11 `helm template ... | grep -E '^kind:|^  namespace:'` shows
   the Job with the release namespace (the PR #67 rule).
 
 <!--docz:tasks:end-->

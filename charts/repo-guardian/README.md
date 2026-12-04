@@ -31,7 +31,7 @@ SLSA Level 3 provenance attestations.
 ```bash
 helm install repo-guardian \
   oci://ghcr.io/donaldgifford/charts/repo-guardian \
-  --version 2.1.0 \
+  --version 2.2.0 \
   --namespace repo-guardian \
   --create-namespace \
   -f values.yaml
@@ -46,7 +46,7 @@ aws ecr get-login-password --region <region> | \
 
 helm install repo-guardian \
   oci://<account>.dkr.ecr.<region>.amazonaws.com/repo-guardian-chart \
-  --version 2.1.0 \
+  --version 2.2.0 \
   --namespace repo-guardian \
   --create-namespace \
   -f values.yaml
@@ -97,7 +97,7 @@ policy:
 ```bash
 helm install repo-guardian \
   oci://ghcr.io/donaldgifford/charts/repo-guardian \
-  --version 2.1.0 \
+  --version 2.2.0 \
   --namespace repo-guardian \
   --create-namespace \
   -f values.yaml
@@ -191,6 +191,50 @@ hook Job: `post-install` (so a baked Postgres exists to connect to) and
 the controls chain to an empty database and never adopts an older
 schema; see `docs/operations/v2-migration.md` for the fresh-install
 cutover.
+
+### External Postgres setup Job
+
+On `store.postgres.mode: external` (Amazon RDS, Aurora, any Postgres the
+chart does not run) the chart creates nothing in the database unless
+`store.postgres.external.setup.enabled` is set. With it, one Job
+connects as the instance's admin and creates the database if it is
+missing, the controls roles, their passwords, and the grants, before
+the migrate Job runs. Every password comes from a Secret you supply
+(`username` and `password` keys); the chart generates none.
+
+```yaml
+store:
+  postgres:
+    mode: external
+    existingSecret: repo-guardian-db-owner       # the owner's DSN, as before
+    external:
+      setup:
+        enabled: true
+        mode: argocd                             # or helm; required
+        host: mydb.abc123.us-east-1.rds.amazonaws.com
+        admin:      {existingSecret: repo-guardian-db-admin}
+        owner:      {existingSecret: repo-guardian-db-owner-login}
+        evaluator:  {existingSecret: repo-guardian-db-evaluator-login}
+        remediator: {existingSecret: repo-guardian-db-remediator-login}
+        readOnly:   {existingSecret: repo-guardian-db-ro-login}
+  controls:
+    enabled: true
+```
+
+`mode` has no default. `argocd` renders a plain resource in sync wave 1
+whose name ends in a hash of its content, so Argo CD runs it once per
+change and not on every sync; turn pruning on so a superseded Job is
+removed. `helm` renders a `pre-install,pre-upgrade` hook. Neither sets a
+TTL. After rotating a password, change `setup.revision` to run the Job
+again, then restart the workloads.
+
+`host` is the database instance's endpoint, never RDS Proxy. The DSN
+Secrets (`store.postgres.existingSecret`, `store.controls.*`,
+`api.roDsn`) are still required: the Job creates the users, the pods
+connect with the DSNs. Baked and CNPG installs are unaffected and
+refuse the setting. The full guide, with the External Secrets shapes
+and what the Job needs from RDS, is
+[docs/operations/aws.md](../../docs/operations/aws.md#database-setup-job).
 
 ### Mode-scoped secret knobs
 
@@ -699,7 +743,7 @@ The rule engine and the single-App worker are gone (IMPL-0029).
 | serviceMonitor.enabled | bool | `false` | Create Prometheus ServiceMonitor |
 | serviceMonitor.interval | string | `"30s"` | Scrape interval |
 | serviceMonitor.labels | object | `{}` | Additional labels for ServiceMonitor |
-| store | object | `{"backend":"postgres","controls":{"all":{"existingSecret":"","existingSecretKey":"STORE_DSN_ALL"},"enabled":false,"evaluator":{"existingSecret":"","existingSecretKey":"STORE_DSN_EVALUATOR"},"remediator":{"existingSecret":"","existingSecretKey":"STORE_DSN_REMEDIATOR"}},"postgres":{"baked":{"existingSecret":"","existingSecretKey":"POSTGRES_PASSWORD","existingSecretROKey":"RO_PASSWORD","image":"postgres:18.4","podSecurityContext":{"fsGroup":999,"fsGroupChangePolicy":"OnRootMismatch","runAsGroup":999,"runAsNonRoot":true,"runAsUser":999},"resources":{"limits":{"cpu":"1000m","memory":"1Gi"},"requests":{"cpu":"100m","memory":"256Mi"}},"storageClassName":"","storageSize":"10Gi"},"cnpg":{"imageName":"ghcr.io/cloudnative-pg/postgresql:18.4","instances":1,"pooler":{"enabled":false,"instances":1,"monitoring":{"enablePodMonitor":false},"pgbouncer":{"defaultPoolSize":25,"maxClientConnections":100,"parameters":{},"poolMode":"transaction"},"service":{"annotations":{},"enabled":false,"labels":{"bgp.cilium.io/advertise-service":"default","bgp.cilium.io/ip-pool":"default"},"type":"LoadBalancer"},"type":"rw"},"storage":{"size":"10Gi","storageClass":""}},"existingSecret":"","existingSecretKey":"STORE_DSN","mode":"baked"}}` | Persistent state store (per-repo reconcile state). See DESIGN-0012 §Backend modes. The in-memory backend was removed in IMPL-0016 (chart 1.0); postgres is the only supported value. |
+| store | object | `{"backend":"postgres","controls":{"all":{"existingSecret":"","existingSecretKey":"STORE_DSN_ALL"},"enabled":false,"evaluator":{"existingSecret":"","existingSecretKey":"STORE_DSN_EVALUATOR"},"remediator":{"existingSecret":"","existingSecretKey":"STORE_DSN_REMEDIATOR"}},"postgres":{"baked":{"existingSecret":"","existingSecretKey":"POSTGRES_PASSWORD","existingSecretROKey":"RO_PASSWORD","image":"postgres:18.4","podSecurityContext":{"fsGroup":999,"fsGroupChangePolicy":"OnRootMismatch","runAsGroup":999,"runAsNonRoot":true,"runAsUser":999},"resources":{"limits":{"cpu":"1000m","memory":"1Gi"},"requests":{"cpu":"100m","memory":"256Mi"}},"storageClassName":"","storageSize":"10Gi"},"cnpg":{"imageName":"ghcr.io/cloudnative-pg/postgresql:18.4","instances":1,"pooler":{"enabled":false,"instances":1,"monitoring":{"enablePodMonitor":false},"pgbouncer":{"defaultPoolSize":25,"maxClientConnections":100,"parameters":{},"poolMode":"transaction"},"service":{"annotations":{},"enabled":false,"labels":{"bgp.cilium.io/advertise-service":"default","bgp.cilium.io/ip-pool":"default"},"type":"LoadBalancer"},"type":"rw"},"storage":{"size":"10Gi","storageClass":""}},"existingSecret":"","existingSecretKey":"STORE_DSN","external":{"setup":{"activeDeadlineSeconds":300,"admin":{"existingSecret":"","passwordKey":"password","usernameKey":"username"},"adminDatabase":"postgres","all":{"existingSecret":"","passwordKey":"password","usernameKey":"username"},"backoffLimit":6,"database":"repoguardian","enabled":false,"evaluator":{"existingSecret":"","passwordKey":"password","usernameKey":"username"},"host":"","image":"","mode":"","owner":{"existingSecret":"","passwordKey":"password","role":"rg_owner","usernameKey":"username"},"port":5432,"readOnly":{"existingSecret":"","passwordKey":"password","role":"rg_api_ro","usernameKey":"username"},"remediator":{"existingSecret":"","passwordKey":"password","usernameKey":"username"},"resources":{"limits":{"cpu":"500m","memory":"128Mi"},"requests":{"cpu":"50m","memory":"64Mi"}},"revision":"","sslmode":"require","waitSeconds":240}},"mode":"baked"}}` | Persistent state store (per-repo reconcile state). See DESIGN-0012 §Backend modes. The in-memory backend was removed in IMPL-0016 (chart 1.0); postgres is the only supported value. |
 | store.backend | string | `"postgres"` | Backend implementation. Only "postgres" is supported. |
 | store.controls | object | `{"all":{"existingSecret":"","existingSecretKey":"STORE_DSN_ALL"},"enabled":false,"evaluator":{"existingSecret":"","existingSecretKey":"STORE_DSN_EVALUATOR"},"remediator":{"existingSecret":"","existingSecretKey":"STORE_DSN_REMEDIATOR"}}` | The controls line's database roles (IMPL-0028 Phase 6, DESIGN-0032 D31): rg_evaluator, rg_remediator and rg_all, and in baked mode a non-superuser owner, rg_owner, for the migrate Job. |
 | store.controls.all.existingSecret | string | `""` | External mode, `topology: all`: Secret holding rg_all's DSN. |
@@ -709,7 +753,7 @@ The rule engine and the single-App worker are gone (IMPL-0029).
 | store.controls.evaluator.existingSecretKey | string | `"STORE_DSN_EVALUATOR"` | Key inside existingSecret. |
 | store.controls.remediator.existingSecret | string | `""` | External mode: Secret holding rg_remediator's DSN. |
 | store.controls.remediator.existingSecretKey | string | `"STORE_DSN_REMEDIATOR"` | Key inside existingSecret. |
-| store.postgres | object | `{"baked":{"existingSecret":"","existingSecretKey":"POSTGRES_PASSWORD","existingSecretROKey":"RO_PASSWORD","image":"postgres:18.4","podSecurityContext":{"fsGroup":999,"fsGroupChangePolicy":"OnRootMismatch","runAsGroup":999,"runAsNonRoot":true,"runAsUser":999},"resources":{"limits":{"cpu":"1000m","memory":"1Gi"},"requests":{"cpu":"100m","memory":"256Mi"}},"storageClassName":"","storageSize":"10Gi"},"cnpg":{"imageName":"ghcr.io/cloudnative-pg/postgresql:18.4","instances":1,"pooler":{"enabled":false,"instances":1,"monitoring":{"enablePodMonitor":false},"pgbouncer":{"defaultPoolSize":25,"maxClientConnections":100,"parameters":{},"poolMode":"transaction"},"service":{"annotations":{},"enabled":false,"labels":{"bgp.cilium.io/advertise-service":"default","bgp.cilium.io/ip-pool":"default"},"type":"LoadBalancer"},"type":"rw"},"storage":{"size":"10Gi","storageClass":""}},"existingSecret":"","existingSecretKey":"STORE_DSN","mode":"baked"}` | Postgres-specific configuration. Ignored when backend != postgres. |
+| store.postgres | object | `{"baked":{"existingSecret":"","existingSecretKey":"POSTGRES_PASSWORD","existingSecretROKey":"RO_PASSWORD","image":"postgres:18.4","podSecurityContext":{"fsGroup":999,"fsGroupChangePolicy":"OnRootMismatch","runAsGroup":999,"runAsNonRoot":true,"runAsUser":999},"resources":{"limits":{"cpu":"1000m","memory":"1Gi"},"requests":{"cpu":"100m","memory":"256Mi"}},"storageClassName":"","storageSize":"10Gi"},"cnpg":{"imageName":"ghcr.io/cloudnative-pg/postgresql:18.4","instances":1,"pooler":{"enabled":false,"instances":1,"monitoring":{"enablePodMonitor":false},"pgbouncer":{"defaultPoolSize":25,"maxClientConnections":100,"parameters":{},"poolMode":"transaction"},"service":{"annotations":{},"enabled":false,"labels":{"bgp.cilium.io/advertise-service":"default","bgp.cilium.io/ip-pool":"default"},"type":"LoadBalancer"},"type":"rw"},"storage":{"size":"10Gi","storageClass":""}},"existingSecret":"","existingSecretKey":"STORE_DSN","external":{"setup":{"activeDeadlineSeconds":300,"admin":{"existingSecret":"","passwordKey":"password","usernameKey":"username"},"adminDatabase":"postgres","all":{"existingSecret":"","passwordKey":"password","usernameKey":"username"},"backoffLimit":6,"database":"repoguardian","enabled":false,"evaluator":{"existingSecret":"","passwordKey":"password","usernameKey":"username"},"host":"","image":"","mode":"","owner":{"existingSecret":"","passwordKey":"password","role":"rg_owner","usernameKey":"username"},"port":5432,"readOnly":{"existingSecret":"","passwordKey":"password","role":"rg_api_ro","usernameKey":"username"},"remediator":{"existingSecret":"","passwordKey":"password","usernameKey":"username"},"resources":{"limits":{"cpu":"500m","memory":"128Mi"},"requests":{"cpu":"50m","memory":"64Mi"}},"revision":"","sslmode":"require","waitSeconds":240}},"mode":"baked"}` | Postgres-specific configuration. Ignored when backend != postgres. |
 | store.postgres.baked | object | `{"existingSecret":"","existingSecretKey":"POSTGRES_PASSWORD","existingSecretROKey":"RO_PASSWORD","image":"postgres:18.4","podSecurityContext":{"fsGroup":999,"fsGroupChangePolicy":"OnRootMismatch","runAsGroup":999,"runAsNonRoot":true,"runAsUser":999},"resources":{"limits":{"cpu":"1000m","memory":"1Gi"},"requests":{"cpu":"100m","memory":"256Mi"}},"storageClassName":"","storageSize":"10Gi"}` | Baked Postgres-only configuration. |
 | store.postgres.baked.existingSecret | string | `""` | Operator-supplied Secret holding the Postgres password. When set, the chart does NOT generate its own password Secret; the baked StatefulSet reads the password from this Secret and the app assembles STORE_DSN at runtime via $(POSTGRES_PASSWORD). Use this for GitOps/ArgoCD: the chart's default `lookup`-based password preservation returns nothing under `helm template`, so the generated password rotates on every sync and drifts from the already-initialised data directory (auth failures). Password must be URL-safe (alphanumeric) — it is interpolated into the DSN URL. |
 | store.postgres.baked.existingSecretKey | string | `"POSTGRES_PASSWORD"` | Key inside existingSecret holding the password. |
@@ -737,6 +781,40 @@ The rule engine and the single-App worker are gone (IMPL-0029).
 | store.postgres.cnpg.storage | object | `{"size":"10Gi","storageClass":""}` | Storage block. |
 | store.postgres.existingSecret | string | `""` | Operator-supplied secret holding STORE_DSN. Required when mode=external. |
 | store.postgres.existingSecretKey | string | `"STORE_DSN"` | Key inside existingSecret holding the DSN. Default: STORE_DSN. |
+| store.postgres.external | object | `{"setup":{"activeDeadlineSeconds":300,"admin":{"existingSecret":"","passwordKey":"password","usernameKey":"username"},"adminDatabase":"postgres","all":{"existingSecret":"","passwordKey":"password","usernameKey":"username"},"backoffLimit":6,"database":"repoguardian","enabled":false,"evaluator":{"existingSecret":"","passwordKey":"password","usernameKey":"username"},"host":"","image":"","mode":"","owner":{"existingSecret":"","passwordKey":"password","role":"rg_owner","usernameKey":"username"},"port":5432,"readOnly":{"existingSecret":"","passwordKey":"password","role":"rg_api_ro","usernameKey":"username"},"remediator":{"existingSecret":"","passwordKey":"password","usernameKey":"username"},"resources":{"limits":{"cpu":"500m","memory":"128Mi"},"requests":{"cpu":"50m","memory":"64Mi"}},"revision":"","sslmode":"require","waitSeconds":240}}` | External-Postgres-only configuration (IMPL-0038). |
+| store.postgres.external.setup.activeDeadlineSeconds | int | `300` | Upper bound on the Job's run time, in seconds. |
+| store.postgres.external.setup.admin.existingSecret | string | `""` | Secret holding the admin's credentials. Required. |
+| store.postgres.external.setup.admin.passwordKey | string | `"password"` | Key holding the admin's password. |
+| store.postgres.external.setup.admin.usernameKey | string | `"username"` | Key holding the admin's username. |
+| store.postgres.external.setup.adminDatabase | string | `"postgres"` | The database the Job first connects to, to create roles and the application database. |
+| store.postgres.external.setup.all.existingSecret | string | `""` | Secret holding rg_all's credentials. Required with `topology: all`; the role is created only there. |
+| store.postgres.external.setup.all.passwordKey | string | `"password"` | Key holding the password. |
+| store.postgres.external.setup.all.usernameKey | string | `"username"` | Key holding the username; must be `rg_all`. |
+| store.postgres.external.setup.backoffLimit | int | `6` | Job retries before it is marked failed. |
+| store.postgres.external.setup.database | string | `"repoguardian"` | The application database. Created when missing. |
+| store.postgres.external.setup.enabled | bool | `false` | Render the setup Job. Off by default: external installs render exactly as before. |
+| store.postgres.external.setup.evaluator.existingSecret | string | `""` | Secret holding rg_evaluator's credentials. Required when evaluator pods run (split with github.eval.appId). |
+| store.postgres.external.setup.evaluator.passwordKey | string | `"password"` | Key holding the password. |
+| store.postgres.external.setup.evaluator.usernameKey | string | `"username"` | Key holding the username; must be `rg_evaluator`. |
+| store.postgres.external.setup.host | string | `""` | The database instance's endpoint. Point at the instance or cluster endpoint, never RDS Proxy: the Job runs CREATE DATABASE and role DDL. |
+| store.postgres.external.setup.image | string | `""` | Image carrying psql and pg_isready. Empty uses `store.postgres.baked.image`. |
+| store.postgres.external.setup.mode | string | `""` | How the Job is delivered. Required when enabled; there is no default. `argocd`: a plain resource in sync wave 1 whose name carries a hash of its spec, so it runs once per change and not on every sync. `helm`: a pre-install,pre-upgrade hook. |
+| store.postgres.external.setup.owner.existingSecret | string | `""` | Secret holding the owner's credentials. Required. |
+| store.postgres.external.setup.owner.passwordKey | string | `"password"` | Key holding the password. |
+| store.postgres.external.setup.owner.role | string | `"rg_owner"` | The owner role: owns the database and runs `repo-guardian migrate`. NOSUPERUSER NOCREATEROLE. |
+| store.postgres.external.setup.owner.usernameKey | string | `"username"` | Key holding the username. The Job refuses to run when it differs from `role`. |
+| store.postgres.external.setup.port | int | `5432` | The instance's port. |
+| store.postgres.external.setup.readOnly.existingSecret | string | `""` | Secret holding the read-only login's credentials. The role is created only when this is set; required for a split API. |
+| store.postgres.external.setup.readOnly.passwordKey | string | `"password"` | Key holding the password. |
+| store.postgres.external.setup.readOnly.role | string | `"rg_api_ro"` | The API's read-only login. Never `repoguardian_ro`: the migrations grant to that name when it exists. |
+| store.postgres.external.setup.readOnly.usernameKey | string | `"username"` | Key holding the username. The Job refuses to run when it differs from `role`. |
+| store.postgres.external.setup.remediator.existingSecret | string | `""` | Secret holding rg_remediator's credentials. Required when remediator pods run (split with github.remediate.appId). |
+| store.postgres.external.setup.remediator.passwordKey | string | `"password"` | Key holding the password. |
+| store.postgres.external.setup.remediator.usernameKey | string | `"username"` | Key holding the username; must be `rg_remediator`. |
+| store.postgres.external.setup.resources | object | `{"limits":{"cpu":"500m","memory":"128Mi"},"requests":{"cpu":"50m","memory":"64Mi"}}` | Resources for the setup container. |
+| store.postgres.external.setup.revision | string | `""` | Free-form value folded into the Job name's hash. Change it to re-run the Job with nothing else changed, e.g. after rotating a password in a role's Secret. |
+| store.postgres.external.setup.sslmode | string | `"require"` | libpq sslmode for the Job's connection: `require` (encrypted; what RDS with rds.force_ssl=1 accepts) or `disable` (a database with no TLS). The Job mounts no CA bundle, so the verify modes are not offered. |
+| store.postgres.external.setup.waitSeconds | int | `240` | How long the Job waits for the instance to accept connections, in seconds. Must be less than `activeDeadlineSeconds`. |
 | store.postgres.mode | string | `"baked"` | Source of the Postgres deployment. One of: "baked"    — chart renders a single-pod Postgres Deployment; "cnpg"     — chart renders a CloudNativePG `Cluster` CR; "external" — operator provides DSN via existingSecret. |
 | templating | object | `{"vars":{}}` | Environment for the policy templates' `env "VAR"` helper, set on every role that loads the policy. Values are NOT secrets: use `extraEnv` with valueFrom for secret material. The chart rejects keys that collide with chart-managed env vars. |
 | templating.vars | object | `{}` | Map of env-var key to value. |

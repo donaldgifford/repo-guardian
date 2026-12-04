@@ -238,8 +238,14 @@ DSN and logs which variable it used (`dsn_env`, `db_user` on the
   own Secret, `<release>-repo-guardian-postgres-rg-<role>`.
 - **`cnpg`**: the roles are CNPG managed roles with the same Secrets; the
   cluster's application owner runs the migrations.
-- **`external`**: create the roles yourself, as an administrator, before
-  the first migration, then put each role's DSN in a Secret
+- **`external`**: the chart runs no database, so it creates nothing
+  unless you turn on the setup Job
+  (`store.postgres.external.setup.enabled`), which connects as the
+  instance's admin and creates the database, the roles and the grants
+  from Secrets you supply: see
+  [Database setup Job](aws.md#database-setup-job). Without it, create
+  the roles yourself as an administrator before the first migration,
+  with the SQL below. Either way, put each role's DSN in a Secret
   (`store.controls.evaluator.existingSecret`,
   `store.controls.remediator.existingSecret`, and for `topology: all`
   `store.controls.all.existingSecret`). `STORE_DSN` stays the owner's.
@@ -250,12 +256,33 @@ DSN and logs which variable it used (`dsn_env`, `db_user` on the
 CREATE ROLE rg_owner LOGIN PASSWORD '...' NOSUPERUSER NOCREATEROLE;
 GRANT ALL ON SCHEMA public TO rg_owner;
 
--- The application roles.
+-- The application roles. Create both even with one App configured: the
+-- migrations grant to both by name.
 CREATE ROLE rg_evaluator  LOGIN PASSWORD '...' NOSUPERUSER;
 CREATE ROLE rg_remediator LOGIN PASSWORD '...' NOSUPERUSER;
+-- Only for topology: all.
 CREATE ROLE rg_all        LOGIN PASSWORD '...' NOSUPERUSER IN ROLE rg_evaluator, rg_remediator;
 GRANT USAGE ON SCHEMA public TO rg_evaluator, rg_remediator;
+
+-- The API's read-only login (split topology with api.enabled). Any name
+-- but repoguardian_ro.
+CREATE ROLE rg_api_ro LOGIN PASSWORD '...' NOSUPERUSER;
+GRANT CONNECT ON DATABASE repoguardian TO rg_api_ro;
+GRANT USAGE ON SCHEMA public TO rg_api_ro;
 ```
+
+Then, connected as the owner, so the tables its migrations create later
+are covered:
+
+```sql
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO rg_api_ro;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO rg_api_ro;
+```
+
+This block assumes an administrator who is a superuser or already owns
+the database. As the Amazon RDS master user on Postgres 16 or later it
+needs two more statements; the full sequence is under
+[Without the Job](aws.md#without-the-job).
 
 Each DSN is mounted only into the pods of the role that uses it:
 `STORE_DSN_EVALUATOR` into the evaluator, `STORE_DSN_REMEDIATOR` into

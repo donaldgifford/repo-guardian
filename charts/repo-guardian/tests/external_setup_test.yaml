@@ -1,0 +1,822 @@
+---
+suite: external postgres setup job (IMPL-0038)
+# On store.postgres.mode=external the chart runs no database, so nothing
+# else provisions the controls roles. The opt-in setup Job does, as the
+# instance's admin. These tests pin its two modes, what it reads from
+# which Secret, its pod's hardening, when its name changes, and every
+# render guard. What the SQL does to a database is proved by
+# internal/store/postgres/externalsetup_integration_test.go.
+templates:
+  - templates/store-postgres-setup.yaml
+release:
+  name: rg
+  namespace: rg-ns
+set:
+  temporal:
+    address: temporal:7233
+  policy:
+    files:
+      enterprise.hcl: "enterprise {}"
+  github:
+    eval: {appId: "11", existingSecret: rg-eval}
+    remediate: {appId: "22", existingSecret: rg-remediate}
+  api:
+    enabled: true
+    auth:
+      issuer: https://idp.example.com
+    roDsn:
+      existingSecret: db-ro-dsn
+  store:
+    postgres:
+      mode: external
+      existingSecret: db-owner-dsn
+      external:
+        setup:
+          enabled: true
+          mode: argocd
+          host: db.example.internal
+          # Pinned here, not inherited from store.postgres.baked.image:
+          # the name literal below must not move when that is bumped.
+          image: postgres:18.4
+          admin: {existingSecret: db-admin}
+          owner: {existingSecret: db-owner}
+          evaluator: {existingSecret: db-evaluator}
+          remediator: {existingSecret: db-remediator}
+          readOnly: {existingSecret: db-ro}
+    controls:
+      enabled: true
+      evaluator: {existingSecret: db-evaluator-dsn}
+      remediator: {existingSecret: db-remediator-dsn}
+tests:
+  # --- Off unless asked for -------------------------------------------
+
+  - it: renders nothing with the setup off on external
+    set:
+      store.postgres.external.setup.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders nothing on baked
+    set:
+      store.postgres: {mode: baked, existingSecret: "", external: {setup: {enabled: false}}}
+      store.controls: {evaluator: {existingSecret: ""}, remediator: {existingSecret: ""}}
+      api.roDsn.existingSecret: ""
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders nothing on cnpg
+    set:
+      store.postgres: {mode: cnpg, existingSecret: "", external: {setup: {enabled: false}}}
+      store.controls: {evaluator: {existingSecret: ""}, remediator: {existingSecret: ""}}
+      api.roDsn.existingSecret: ""
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  # --- argocd mode -----------------------------------------------------
+
+  - it: is a plain resource in sync wave 1 in argocd mode, named by its content
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: Job
+      - matchRegex:
+          path: metadata.name
+          pattern: ^rg-repo-guardian-db-setup-[0-9a-f]{8}$
+      - equal:
+          path: metadata.namespace
+          value: rg-ns
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-wave"]
+          value: "1"
+      # A Sync hook or a mapped Helm hook would run on every sync.
+      - notExists:
+          path: metadata.annotations["argocd.argoproj.io/hook"]
+      - notExists:
+          path: metadata.annotations["argocd.argoproj.io/hook-delete-policy"]
+      - notExists:
+          path: metadata.annotations["helm.sh/hook"]
+      # A TTL would delete the finished Job and Argo CD would run it again.
+      - notExists:
+          path: spec.ttlSecondsAfterFinished
+
+  # --- helm mode -------------------------------------------------------
+
+  - it: is a pre-install,pre-upgrade hook with a fixed name in helm mode
+    set:
+      store.postgres.external.setup.mode: helm
+    asserts:
+      - equal:
+          path: metadata.name
+          value: rg-repo-guardian-db-setup
+      - equal:
+          path: metadata.annotations["helm.sh/hook"]
+          value: pre-install,pre-upgrade
+      - equal:
+          path: metadata.annotations["helm.sh/hook-weight"]
+          value: "-5"
+      - equal:
+          path: metadata.annotations["helm.sh/hook-delete-policy"]
+          value: before-hook-creation,hook-succeeded
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/hook"]
+          value: Sync
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/hook-delete-policy"]
+          value: BeforeHookCreation
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-wave"]
+          value: "1"
+      - notExists:
+          path: spec.ttlSecondsAfterFinished
+
+  # --- Secrets wiring --------------------------------------------------
+  # Asserted by env name AND secretKeyRef name and key: a valueFrom-only
+  # match passes vacuously (the secret_scoping_test.yaml lesson).
+
+  - it: reads the admin's credentials from the admin Secret
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PGUSER, valueFrom: {secretKeyRef: {name: db-admin, key: username}}}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PGPASSWORD, valueFrom: {secretKeyRef: {name: db-admin, key: password}}}
+
+  - it: honours the admin Secret's key names
+    set:
+      store.postgres.external.setup.admin: {existingSecret: rds-master, usernameKey: user, passwordKey: pass}
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PGUSER, valueFrom: {secretKeyRef: {name: rds-master, key: user}}}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PGPASSWORD, valueFrom: {secretKeyRef: {name: rds-master, key: pass}}}
+
+  - it: reads each role's username and password from that role's Secret
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: RG_OWNER_USERNAME, valueFrom: {secretKeyRef: {name: db-owner, key: username}}}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: RG_OWNER_PASSWORD, valueFrom: {secretKeyRef: {name: db-owner, key: password}}}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: RG_EVALUATOR_USERNAME, valueFrom: {secretKeyRef: {name: db-evaluator, key: username}}}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: RG_EVALUATOR_PASSWORD, valueFrom: {secretKeyRef: {name: db-evaluator, key: password}}}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: RG_REMEDIATOR_USERNAME, valueFrom: {secretKeyRef: {name: db-remediator, key: username}}}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: RG_REMEDIATOR_PASSWORD, valueFrom: {secretKeyRef: {name: db-remediator, key: password}}}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: RG_API_RO_USERNAME, valueFrom: {secretKeyRef: {name: db-ro, key: username}}}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: RG_API_RO_PASSWORD, valueFrom: {secretKeyRef: {name: db-ro, key: password}}}
+
+  - it: checks each Secret's username against the role the chart creates, before connecting
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: 'check_username rg_owner ''username'' "\$RG_OWNER_USERNAME"\ncheck_username rg_evaluator ''username'' "\$RG_EVALUATOR_USERNAME"\ncheck_username rg_remediator ''username'' "\$RG_REMEDIATOR_USERNAME"\ncheck_username rg_api_ro ''username'' "\$RG_API_RO_USERNAME"\ndeadline='
+      # The message names the key, never the value found under it: a
+      # usernameKey pointed at the password must not log the password.
+      - notMatchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: 'echo "[^"\n]*\$3'
+      # The admin must not be one of the roles the Job alters.
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: 'if \[ "\$PGUSER" = "\$1" \]; then'
+
+  - it: honours each role Secret's key names
+    set:
+      store.postgres.external.setup.owner: {existingSecret: db-owner, usernameKey: user, passwordKey: pass}
+      store.postgres.external.setup.readOnly: {existingSecret: db-ro, usernameKey: login, passwordKey: secret}
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: RG_OWNER_USERNAME, valueFrom: {secretKeyRef: {name: db-owner, key: user}}}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: RG_OWNER_PASSWORD, valueFrom: {secretKeyRef: {name: db-owner, key: pass}}}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: RG_API_RO_USERNAME, valueFrom: {secretKeyRef: {name: db-ro, key: login}}}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: RG_API_RO_PASSWORD, valueFrom: {secretKeyRef: {name: db-ro, key: secret}}}
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: 'check_username rg_owner ''user'' "\$RG_OWNER_USERNAME"'
+
+  - it: treats a null role Secret as no Secret
+    set:
+      github.remediate: {appId: "", existingSecret: ""}
+      store.controls.remediator.existingSecret: ""
+      store.postgres.external.setup.remediator.existingSecret: null
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: RG_REMEDIATOR_PASSWORD}
+          any: true
+      - notMatchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: 'ALTER ROLE rg_remediator'
+
+  - it: passes each password to psql as a variable, never in the SQL text
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: '-v rg_owner_pw="\$RG_OWNER_PASSWORD" -v rg_evaluator_pw="\$RG_EVALUATOR_PASSWORD" -v rg_remediator_pw="\$RG_REMEDIATOR_PASSWORD" -v rg_api_ro_pw="\$RG_API_RO_PASSWORD" <<''SQL'''
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: "ALTER ROLE rg_owner WITH LOGIN NOCREATEROLE PASSWORD :'rg_owner_pw';"
+      # The heredoc is quoted, so the shell expands nothing inside it.
+      - notMatchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: 'PASSWORD [^:]'
+      - notMatchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: 'set -[a-z]*x'
+
+  - it: creates a role with no Secret as NOLOGIN and wires nothing for it
+    set:
+      github.remediate: {appId: "", existingSecret: ""}
+      store.controls.remediator.existingSecret: ""
+      store.postgres.external.setup.remediator.existingSecret: ""
+    asserts:
+      # The migrations grant to rg_remediator by name, so it must exist.
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: 'CREATE ROLE rg_remediator;'
+      - notMatchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: 'ALTER ROLE rg_remediator'
+      - notMatchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: 'rg_remediator_pw|RG_REMEDIATOR'
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: RG_REMEDIATOR_PASSWORD}
+          any: true
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: RG_REMEDIATOR_USERNAME}
+          any: true
+
+  # --- Connection ------------------------------------------------------
+
+  - it: connects to the instance's admin database, requiring TLS by default
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PGHOST, value: db.example.internal}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PGPORT, value: "5432"}
+      # Not the application database: it may not exist yet.
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PGDATABASE, value: postgres}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PGSSLMODE, value: require}
+
+  - it: honours the port, admin database and sslmode
+    set:
+      store.postgres.external.setup: {port: 6432, adminDatabase: template1, sslmode: disable}
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PGPORT, value: "6432"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PGDATABASE, value: template1}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: PGSSLMODE, value: disable}
+
+  # --- Pod -------------------------------------------------------------
+
+  - it: runs a hardened pod with no API access and a read-only root
+    asserts:
+      - equal:
+          path: spec.template.spec.restartPolicy
+          value: Never
+      - equal:
+          path: spec.template.spec.automountServiceAccountToken
+          value: false
+      - notExists:
+          path: spec.template.spec.serviceAccountName
+      - equal:
+          path: spec.template.spec.securityContext
+          value:
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 999
+            seccompProfile:
+              type: RuntimeDefault
+      - equal:
+          path: spec.template.spec.containers[0].securityContext
+          value:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+      # The image's shell spools the SQL heredoc to /tmp.
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: {name: tmp, mountPath: /tmp}
+      - contains:
+          path: spec.template.spec.volumes
+          content: {name: tmp, emptyDir: {medium: Memory, sizeLimit: 16Mi}}
+      - equal:
+          path: spec.backoffLimit
+          value: 6
+      - equal:
+          path: spec.activeDeadlineSeconds
+          value: 300
+      - equal:
+          path: spec.template.metadata.labels["app.kubernetes.io/component"]
+          value: postgres-setup
+      - equal:
+          path: metadata.labels["app.kubernetes.io/component"]
+          value: postgres-setup
+
+  - it: keeps chart and app versions out of the immutable pod template
+    asserts:
+      - notExists:
+          path: spec.template.metadata.labels["helm.sh/chart"]
+      - notExists:
+          path: spec.template.metadata.labels["app.kubernetes.io/version"]
+
+  - it: honours backoffLimit, the deadline, resources and pull secrets
+    set:
+      imagePullSecrets: [{name: regcred}]
+      store.postgres.external.setup:
+        backoffLimit: 2
+        activeDeadlineSeconds: 900
+        waitSeconds: 600
+        resources: {limits: {memory: 256Mi}}
+    asserts:
+      - equal:
+          path: spec.backoffLimit
+          value: 2
+      - equal:
+          path: spec.activeDeadlineSeconds
+          value: 900
+      - equal:
+          path: spec.template.spec.containers[0].resources.limits.memory
+          value: 256Mi
+      - equal:
+          path: spec.template.spec.imagePullSecrets
+          value: [{name: regcred}]
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: 'deadline=\$\(\(\$\(date \+%s\) \+ 600\)\)'
+
+  - it: uses the baked Postgres image unless one is set
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: postgres:18.4
+
+  - it: honours setup.image
+    set:
+      store.postgres.external.setup.image: registry.example.com/postgres:18.4
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].image
+          value: registry.example.com/postgres:18.4
+
+  # --- Script ----------------------------------------------------------
+
+  - it: waits for the instance, then creates the database only when it is missing
+    asserts:
+      # By the clock, not by attempts: a dropped packet makes each probe
+      # block, and a count would outlive the Job's deadline.
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: 'deadline=\$\(\(\$\(date \+%s\) \+ 240\)\)\ni=0\nuntil pg_isready -q -t 5; do\n  i=\$\(\(i \+ 1\)\)\n  if \[ "\$\(date \+%s\)" -ge "\$deadline" \]; then'
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: 'psql --no-psqlrc -v ON_ERROR_STOP=1 -v VERBOSITY=terse '
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: "CREATE DATABASE %I OWNER %I', 'repoguardian', 'rg_owner'\\)\\n  WHERE NOT EXISTS \\(SELECT 1 FROM pg_database WHERE datname = 'repoguardian'\\) \\\\gexec"
+      # Without SET the RDS master can neither create nor re-own the
+      # database for the owner ("must be able to SET ROLE").
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: 'GRANT rg_owner TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;'
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: 'ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO rg_api_ro;'
+      # Only a superuser may name the SUPERUSER attribute in ALTER ROLE.
+      - notMatchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: 'SUPERUSER'
+
+  - it: takes the owner, the read-only login and the database from values
+    set:
+      store.postgres.external.setup:
+        database: guardian
+        owner: {role: guardian_owner}
+        readOnly: {role: guardian_ro}
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: 'check_username guardian_owner ''username'' "\$GUARDIAN_OWNER_USERNAME"'
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: "CREATE DATABASE %I OWNER %I', 'guardian', 'guardian_owner'"
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: '\\connect guardian\nSET ROLE guardian_owner;'
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: 'GRANT SELECT ON ALL TABLES IN SCHEMA public TO guardian_ro;'
+      - notMatchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: 'rg_owner|rg_api_ro|repoguardian'
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: GUARDIAN_OWNER_PASSWORD, valueFrom: {secretKeyRef: {name: db-owner, key: password}}}
+
+  - it: creates no rg_all on the split topology
+    asserts:
+      - notMatchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: 'rg_all'
+
+  - it: creates rg_all, a member of both application roles, on topology all
+    set:
+      topology: all
+      store.controls.all.existingSecret: db-all-dsn
+      store.postgres.external.setup.all.existingSecret: db-all
+    asserts:
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: "ALTER ROLE rg_all WITH LOGIN PASSWORD :'rg_all_pw';"
+      - matchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: 'GRANT rg_evaluator, rg_remediator TO rg_all;'
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: RG_ALL_PASSWORD, valueFrom: {secretKeyRef: {name: db-all, key: password}}}
+
+  - it: grants nothing to a read-only login whose Secret is not set
+    set:
+      api.enabled: false
+      api.roDsn.existingSecret: ""
+      store.postgres.external.setup.readOnly.existingSecret: ""
+    asserts:
+      - notMatchRegex:
+          path: spec.template.spec.containers[0].args[0]
+          pattern: 'rg_api_ro|DEFAULT PRIVILEGES'
+
+  # --- The name --------------------------------------------------------
+  # The literal pins the name for the base values: a change to it means
+  # every argocd-mode install runs the Job again on its next sync. That
+  # is right when the Job's spec changed, and wrong otherwise.
+
+  - it: pins the name for the base values
+    asserts:
+      - equal:
+          path: metadata.name
+          value: rg-repo-guardian-db-setup-d4f4c9d6
+
+  - it: keeps the name when values that do not reach the Job change
+    set:
+      evaluator.replicas: 5
+      image.tag: 9.9.9
+      resources: {limits: {memory: 1Gi}}
+      migrate.enabled: true
+      store.postgres.baked.image: postgres:19.0
+    asserts:
+      - equal:
+          path: metadata.name
+          value: rg-repo-guardian-db-setup-d4f4c9d6
+
+  - it: keeps the name across a chart and app version bump
+    chart:
+      version: 9.9.9
+      appVersion: 9.9.9
+    asserts:
+      - equal:
+          path: metadata.name
+          value: rg-repo-guardian-db-setup-d4f4c9d6
+      - equal:
+          path: metadata.labels["helm.sh/chart"]
+          value: repo-guardian-9.9.9
+
+  - it: keeps the name within a label value's 63 characters
+    release:
+      name: a-release-name-as-long-as-helm-allows-one-to-be-53-ch
+    asserts:
+      - matchRegex:
+          path: metadata.name
+          pattern: ^.{1,63}$
+      - matchRegex:
+          path: metadata.name
+          pattern: -db-setup-[0-9a-f]{8}$
+
+  - it: renames the Job when revision changes
+    set:
+      store.postgres.external.setup.revision: "2026-12-04"
+    asserts:
+      - matchRegex:
+          path: metadata.name
+          pattern: ^rg-repo-guardian-db-setup-[0-9a-f]{8}$
+      - notEqual:
+          path: metadata.name
+          value: rg-repo-guardian-db-setup-d4f4c9d6
+
+  - it: renames the Job when the owner role changes
+    set:
+      store.postgres.external.setup.owner.role: guardian_owner
+    asserts:
+      - notEqual:
+          path: metadata.name
+          value: rg-repo-guardian-db-setup-d4f4c9d6
+
+  - it: renames the Job when the database changes
+    set:
+      store.postgres.external.setup.database: guardian
+    asserts:
+      - notEqual:
+          path: metadata.name
+          value: rg-repo-guardian-db-setup-d4f4c9d6
+
+  - it: renames the Job when the topology changes the role set
+    set:
+      topology: all
+      store.controls.all.existingSecret: db-all-dsn
+      store.postgres.external.setup.all.existingSecret: db-all
+    asserts:
+      - notEqual:
+          path: metadata.name
+          value: rg-repo-guardian-db-setup-d4f4c9d6
+
+  - it: renames the Job when the host changes
+    set:
+      store.postgres.external.setup.host: other.example.internal
+    asserts:
+      - notEqual:
+          path: metadata.name
+          value: rg-repo-guardian-db-setup-d4f4c9d6
+
+  - it: renames the Job when the image changes
+    set:
+      store.postgres.external.setup.image: postgres:18.5
+    asserts:
+      - notEqual:
+          path: metadata.name
+          value: rg-repo-guardian-db-setup-d4f4c9d6
+
+  - it: renames the Job when a Secret's name changes
+    set:
+      store.postgres.external.setup.evaluator.existingSecret: db-evaluator-2
+    asserts:
+      - notEqual:
+          path: metadata.name
+          value: rg-repo-guardian-db-setup-d4f4c9d6
+
+  - it: renames the Job when a pod-spec input changes, since the template is immutable
+    set:
+      store.postgres.external.setup.activeDeadlineSeconds: 600
+    asserts:
+      - notEqual:
+          path: metadata.name
+          value: rg-repo-guardian-db-setup-d4f4c9d6
+
+  # --- Guards ----------------------------------------------------------
+  # One negative per guard. The positive beside every one of them is the
+  # base values, which the tests above render.
+
+  - it: refuses the setup outside external mode
+    set:
+      store.postgres: {mode: baked, existingSecret: ""}
+      store.controls: {evaluator: {existingSecret: ""}, remediator: {existingSecret: ""}}
+      api.roDsn.existingSecret: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: 'store.postgres.external.setup.enabled needs store.postgres.mode=external \(got baked\)'
+
+  - it: refuses the setup without the controls store
+    set:
+      store.controls: {enabled: false, evaluator: {existingSecret: ""}, remediator: {existingSecret: ""}}
+    asserts:
+      - failedTemplate:
+          errorPattern: "store.postgres.external.setup.enabled needs store.controls.enabled"
+
+  - it: requires a mode, with no default
+    set:
+      store.postgres.external.setup.mode: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "store.postgres.external.setup.mode is required and has no default"
+
+  - it: renders in helm mode
+    set:
+      store.postgres.external.setup.mode: helm
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: requires the host
+    set:
+      store.postgres.external.setup.host: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "store.postgres.external.setup.host is required: the database instance's endpoint, never RDS Proxy"
+
+  - it: refuses an RDS Proxy endpoint as the host
+    set:
+      store.postgres.external.setup.host: rg.proxy-abc123.us-east-1.rds.amazonaws.com
+    asserts:
+      - failedTemplate:
+          errorPattern: 'store.postgres.external.setup.host \(rg.proxy-abc123.us-east-1.rds.amazonaws.com\) is an RDS Proxy endpoint'
+
+  - it: refuses the admin database as the application database
+    set:
+      store.postgres.external.setup.database: postgres
+    asserts:
+      - failedTemplate:
+          errorPattern: 'store.postgres.external.setup.database \(postgres\) must be a database of its own'
+
+  - it: refuses a custom admin database as the application database
+    set:
+      store.postgres.external.setup: {database: maint, adminDatabase: maint}
+    asserts:
+      - failedTemplate:
+          errorPattern: 'store.postgres.external.setup.database \(maint\) must be a database of its own'
+
+  - it: refuses an owner name Postgres reserves
+    set:
+      store.postgres.external.setup.owner.role: pg_owner
+    asserts:
+      - failedTemplate:
+          errorPattern: 'store.postgres.external.setup.owner.role \(pg_owner\) is a name Postgres or RDS reserves'
+
+  - it: refuses a read-only login named like the usual RDS master
+    set:
+      store.postgres.external.setup.readOnly.role: postgres
+    asserts:
+      - failedTemplate:
+          errorPattern: 'store.postgres.external.setup.readOnly.role \(postgres\) is a name Postgres or RDS reserves'
+
+  # The schema is what keeps a name from carrying a quote into the SQL,
+  # and a typo from being ignored.
+
+  - it: refuses a role name that is not a plain lower-case identifier
+    set:
+      store.postgres.external.setup.owner.role: "Owner'; DROP ROLE x; --"
+    asserts:
+      - failedTemplate:
+          errorPattern: "/store/postgres/external/setup/owner/role"
+
+  - it: refuses a database name that is not a plain lower-case identifier
+    set:
+      store.postgres.external.setup.database: 'guardian"db'
+    asserts:
+      - failedTemplate:
+          errorPattern: "/store/postgres/external/setup/database"
+
+  - it: refuses a Secret key that is not a Secret key
+    set:
+      store.postgres.external.setup.owner.usernameKey: "user'name"
+    asserts:
+      - failedTemplate:
+          errorPattern: "/store/postgres/external/setup/owner/usernameKey"
+
+  - it: refuses an sslmode the Job cannot satisfy
+    set:
+      store.postgres.external.setup.sslmode: verify-full
+    asserts:
+      - failedTemplate:
+          errorPattern: "/store/postgres/external/setup/sslmode"
+
+  - it: refuses an opportunistic sslmode
+    set:
+      store.postgres.external.setup.sslmode: prefer
+    asserts:
+      - failedTemplate:
+          errorPattern: "/store/postgres/external/setup/sslmode"
+
+  - it: refuses a mistyped setup key, so a mistyped revision cannot be ignored
+    set:
+      store.postgres.external.setup.revison: "2"
+    asserts:
+      - failedTemplate:
+          errorPattern: "revison"
+
+  - it: requires the admin Secret
+    set:
+      store.postgres.external.setup.admin.existingSecret: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "store.postgres.external.setup.admin.existingSecret is required"
+
+  - it: requires the owner Secret
+    set:
+      store.postgres.external.setup.owner.existingSecret: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "store.postgres.external.setup.owner.existingSecret is required"
+
+  - it: requires the evaluator Secret when the Evaluation App is configured
+    set:
+      store.postgres.external.setup.evaluator.existingSecret: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "store.postgres.external.setup.evaluator.existingSecret is required"
+
+  - it: requires the remediator Secret when the Remediation App is configured
+    set:
+      store.postgres.external.setup.remediator.existingSecret: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "store.postgres.external.setup.remediator.existingSecret is required"
+
+  - it: requires the read-only Secret when the api role runs
+    set:
+      store.postgres.external.setup.readOnly.existingSecret: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "store.postgres.external.setup.readOnly.existingSecret is required"
+
+  - it: requires the all Secret on topology all
+    set:
+      topology: all
+      store.controls.all.existingSecret: db-all-dsn
+    asserts:
+      - failedTemplate:
+          errorPattern: "store.postgres.external.setup.all.existingSecret is required"
+
+  - it: needs no evaluator, remediator or read-only Secret on topology all
+    set:
+      topology: all
+      store.controls.all.existingSecret: db-all-dsn
+      store.postgres.external.setup:
+        all: {existingSecret: db-all}
+        evaluator: {existingSecret: ""}
+        remediator: {existingSecret: ""}
+        readOnly: {existingSecret: ""}
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: refuses a read-only login named repoguardian_ro
+    set:
+      store.postgres.external.setup.readOnly.role: repoguardian_ro
+    asserts:
+      - failedTemplate:
+          errorPattern: "store.postgres.external.setup.readOnly.role must not be repoguardian_ro"
+
+  - it: refuses an owner named repoguardian_ro
+    set:
+      store.postgres.external.setup.owner.role: repoguardian_ro
+    asserts:
+      - failedTemplate:
+          errorPattern: "store.postgres.external.setup.owner.role must not be repoguardian_ro"
+
+  - it: refuses an owner named like an application role
+    set:
+      store.postgres.external.setup.owner.role: rg_evaluator
+    asserts:
+      - failedTemplate:
+          errorPattern: 'store.postgres.external.setup.owner.role \(rg_evaluator\) and readOnly.role \(rg_api_ro\) must differ'
+
+  - it: refuses one name for the owner and the read-only login
+    set:
+      store.postgres.external.setup.readOnly.role: rg_owner
+    asserts:
+      - failedTemplate:
+          errorPattern: 'store.postgres.external.setup.owner.role \(rg_owner\) and readOnly.role \(rg_owner\) must differ'
+
+  - it: refuses a wait as long as the deadline
+    set:
+      store.postgres.external.setup.waitSeconds: 300
+    asserts:
+      - failedTemplate:
+          errorPattern: 'store.postgres.external.setup.waitSeconds \(300\) must be less than store.postgres.external.setup.activeDeadlineSeconds \(300\)'
+
+  - it: names the documentation in every guard message
+    set:
+      store.postgres.external.setup.host: ""
+    asserts:
+      - failedTemplate:
+          errorPattern: "See docs/operations/aws.md#database-setup-job"

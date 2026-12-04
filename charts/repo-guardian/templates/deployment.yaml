@@ -6,6 +6,7 @@
 {{- include "repo-guardian.validatePolicyFiles" . -}}
 {{- include "repo-guardian.validateTemporalAuth" . -}}
 {{- include "repo-guardian.validateUI" . -}}
+{{- include "repo-guardian.validateExternalSetup" . -}}
 {{- range $role := splitList " " (include "repo-guardian.roles" .) }}
 {{- $r := dict "ctx" $ "role" $role }}
 {{- $v := $.Values }}

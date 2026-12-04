@@ -6,6 +6,7 @@ suite: argo cd sync order (IMPL-0028 Phase 8)
 templates:
   - templates/migrate-job.yaml
   - templates/store-postgres-roles.yaml
+  - templates/store-postgres-setup.yaml
   - templates/store-postgres-ro.yaml
   - templates/deployment.yaml
   - templates/pdb.yaml
@@ -82,6 +83,59 @@ tests:
       - equal:
           path: metadata.annotations["helm.sh/hook"]
           value: post-install,pre-upgrade
+
+  # On an external database the setup Job takes the roles Job's place in
+  # wave 1 (IMPL-0038). In argocd mode it is a plain resource, not a
+  # hook: Argo CD runs a Sync hook on every sync, and this Job is named
+  # by its content so it runs once per change.
+  - it: runs the external setup Job in wave 1 as a plain resource, before migrate
+    template: templates/store-postgres-setup.yaml
+    set: &externalSetup
+      store.postgres:
+        mode: external
+        existingSecret: db-owner-dsn
+        external:
+          setup:
+            enabled: true
+            mode: argocd
+            host: db.example.internal
+            admin: {existingSecret: db-admin}
+            owner: {existingSecret: db-owner}
+            evaluator: {existingSecret: db-evaluator}
+            remediator: {existingSecret: db-remediator}
+            readOnly: {existingSecret: db-ro}
+      store.controls:
+        enabled: true
+        evaluator: {existingSecret: db-evaluator-dsn}
+        remediator: {existingSecret: db-remediator-dsn}
+      api.roDsn.existingSecret: db-ro-dsn
+    asserts:
+      - isKind:
+          of: Job
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-wave"]
+          value: "1"
+      - notExists:
+          path: metadata.annotations["argocd.argoproj.io/hook"]
+      - notExists:
+          path: metadata.annotations["helm.sh/hook"]
+      - notExists:
+          path: spec.ttlSecondsAfterFinished
+
+  - it: still migrates in wave 2 behind the external setup Job
+    template: templates/migrate-job.yaml
+    set: *externalSetup
+    asserts:
+      - equal:
+          path: metadata.annotations["argocd.argoproj.io/sync-wave"]
+          value: "2"
+
+  - it: renders no baked roles Job on an external database
+    template: templates/store-postgres-roles.yaml
+    set: *externalSetup
+    asserts:
+      - hasDocuments:
+          count: 0
 
   - it: runs the baked read-only role Job in wave 3, after migrate
     template: templates/store-postgres-ro.yaml

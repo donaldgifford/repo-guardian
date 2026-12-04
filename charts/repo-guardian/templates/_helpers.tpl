@@ -847,19 +847,43 @@ psql -v flags binding each role's password to :'<role>_pw'.
 {{- end }}
 
 {{/*
+Create-if-missing plus attributes for a list of roles, each a dict of
+name, attrs and login. Shared by the baked Jobs and the external setup
+Job (IMPL-0038). A login role's password is reset from the psql variable
+<name>_pw on every run, which is what makes rotation work; a role without
+login is created NOLOGIN (CREATE ROLE's default) and its password and
+login attribute are left alone.
+
+psql meta-commands, not a DO block: psql does not expand :'var' inside a
+dollar-quoted body, so a DO block could not take the password as a
+variable, and there is no CREATE ROLE IF NOT EXISTS.
+*/}}
+{{- define "repo-guardian.rolesSQL" -}}
+{{- range $r := . }}
+SELECT NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{{ $r.name }}') AS missing \gset
+\if :missing
+  CREATE ROLE {{ $r.name }};
+\endif
+{{- if $r.login }}
+ALTER ROLE {{ $r.name }} WITH LOGIN{{ with $r.attrs }} {{ . }}{{ end }} PASSWORD :'{{ $r.name }}_pw';
+{{- else if $r.attrs }}
+ALTER ROLE {{ $r.name }} WITH {{ $r.attrs }};
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{/*
 Creates each missing controls role, resets its password and re-runs the
 grants. Idempotent: the init script and the hook Job share it, and
 pgtest.ControlsRoles creates the same roles.
 */}}
 {{- define "repo-guardian.controlsRolesSQL" -}}
 {{- $attrs := dict "rg_owner" "NOSUPERUSER NOCREATEROLE" "rg_evaluator" "NOSUPERUSER" "rg_remediator" "NOSUPERUSER" "rg_all" "NOSUPERUSER" -}}
-{{- range $role := include "repo-guardian.controlsDBRoles" . | splitList " " }}
-SELECT NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{{ $role }}') AS missing \gset
-\if :missing
-  CREATE ROLE {{ $role }};
-\endif
-ALTER ROLE {{ $role }} WITH LOGIN {{ index $attrs $role }} PASSWORD :'{{ $role }}_pw';
-{{- end }}
+{{- $roles := list -}}
+{{- range $role := include "repo-guardian.controlsDBRoles" . | splitList " " -}}
+{{- $roles = append $roles (dict "name" $role "attrs" (index $attrs $role) "login" true) -}}
+{{- end -}}
+{{- include "repo-guardian.rolesSQL" $roles }}
 GRANT rg_evaluator, rg_remediator TO rg_all;
 {{- if eq .Values.store.postgres.mode "baked" }}
 GRANT ALL ON SCHEMA public TO rg_owner;
@@ -979,7 +1003,9 @@ therefore carries an Argo Sync hook beside its Helm annotations (Argo then
 ignores helm.sh/hook for it), on this ladder:
   0  everything else, unannotated (ServiceAccount, RBAC, ConfigMaps,
      Secrets, the store, Services)
-  1  the controls-roles Job      (Helm weight -5)
+  1  the controls-roles Job (baked, Helm weight -5), or on an external
+     database the setup Job: a plain resource in argocd mode, a hook
+     like the others in helm mode (IMPL-0038)
   2  the migrate Job             (Helm weight 0)
   3  the read-only role Job      (Helm weight 10, post-upgrade)
   4  the Deployments, their PDBs and ScaledObjects
@@ -1027,4 +1053,385 @@ until pg_isready -q; do
   echo "waiting for postgres (attempt $i)"
   sleep 4
 done
+{{- end }}
+
+{{/*
+===========================================================================
+External Postgres setup Job (IMPL-0038). On store.postgres.mode=external
+the chart runs no database, so nothing above provisions the controls
+roles. This opt-in Job connects as the instance's admin (on RDS the
+master user: rds_superuser with CREATEROLE and CREATEDB, not a superuser)
+and creates or updates them. Baked and CNPG never render it.
+===========================================================================
+*/}}
+
+{{/* Whether the external setup Job renders. */}}
+{{- define "repo-guardian.externalSetupEnabled" -}}
+{{- if .Values.store.postgres.external.setup.enabled }}true{{ end -}}
+{{- end }}
+
+{{/*
+Render-time guards for the external setup Job. Renders empty on success.
+Every message names the value and the page that documents the Job.
+*/}}
+{{- define "repo-guardian.validateExternalSetup" -}}
+{{- $s := .Values.store.postgres.external.setup -}}
+{{- if $s.enabled -}}
+{{- $doc := "See docs/operations/aws.md#database-setup-job" -}}
+{{- if ne .Values.store.postgres.mode "external" -}}
+{{- fail (printf "store.postgres.external.setup.enabled needs store.postgres.mode=external (got %s): baked and cnpg provision the controls roles themselves. %s" .Values.store.postgres.mode $doc) -}}
+{{- end -}}
+{{- if not .Values.store.controls.enabled -}}
+{{- fail (printf "store.postgres.external.setup.enabled needs store.controls.enabled: without it every worker connects as the owner and the roles the Job creates are unused. %s" $doc) -}}
+{{- end -}}
+{{- if not (has $s.mode (list "argocd" "helm")) -}}
+{{- fail (printf "store.postgres.external.setup.mode is required and has no default: set \"argocd\" (a plain resource in sync wave 1 that runs once per change) or \"helm\" (a pre-install,pre-upgrade hook). %s" $doc) -}}
+{{- end -}}
+{{- if not $s.host -}}
+{{- fail (printf "store.postgres.external.setup.host is required: the database instance's endpoint, never RDS Proxy. %s" $doc) -}}
+{{- end -}}
+{{- /* An RDS Proxy endpoint is <name>.proxy-<id>.<region>.rds.amazonaws.com. */ -}}
+{{- if contains ".proxy-" $s.host -}}
+{{- fail (printf "store.postgres.external.setup.host (%s) is an RDS Proxy endpoint: the Job creates a database and roles as the admin and must connect to the instance or cluster writer endpoint. %s" $s.host $doc) -}}
+{{- end -}}
+{{- if has $s.database (list $s.adminDatabase "postgres" "template0" "template1") -}}
+{{- fail (printf "store.postgres.external.setup.database (%s) must be a database of its own, not the admin database (%s) or a template: the Job makes the owner role its owner. %s" $s.database $s.adminDatabase $doc) -}}
+{{- end -}}
+{{- $needs := list "admin" "owner" -}}
+{{- if eq .Values.topology "all" -}}
+{{- if or .Values.github.eval.appId .Values.github.remediate.appId }}{{ $needs = append $needs "all" }}{{ end -}}
+{{- else -}}
+{{- if .Values.github.eval.appId }}{{ $needs = append $needs "evaluator" }}{{ end -}}
+{{- if .Values.github.remediate.appId }}{{ $needs = append $needs "remediator" }}{{ end -}}
+{{- if .Values.api.enabled }}{{ $needs = append $needs "readOnly" }}{{ end -}}
+{{- end -}}
+{{- range $k := $needs -}}
+{{- if not (index $s $k).existingSecret -}}
+{{- fail (printf "store.postgres.external.setup.%s.existingSecret is required: a Secret with the role's username and password. %s" $k $doc) -}}
+{{- end -}}
+{{- end -}}
+{{- range $k := list "owner" "readOnly" -}}
+{{- $role := (index $s $k).role -}}
+{{- if eq $role "repoguardian_ro" -}}
+{{- fail (printf "store.postgres.external.setup.%s.role must not be repoguardian_ro: the migrations grant to a role of that name when it exists. %s" $k $doc) -}}
+{{- end -}}
+{{- /* Names the schema's pattern admits and Postgres refuses or reserves. */ -}}
+{{- if or (hasPrefix "pg_" $role) (has $role (list "public" "none" "user" "current_user" "current_role" "session_user" "postgres" "rds_superuser" "rdsadmin")) -}}
+{{- fail (printf "store.postgres.external.setup.%s.role (%s) is a name Postgres or RDS reserves. %s" $k $role $doc) -}}
+{{- end -}}
+{{- end -}}
+{{- $names := list $s.owner.role $s.readOnly.role "rg_evaluator" "rg_remediator" "rg_all" -}}
+{{- if ne (len $names) (len (uniq $names)) -}}
+{{- fail (printf "store.postgres.external.setup.owner.role (%s) and readOnly.role (%s) must differ from each other and from rg_evaluator, rg_remediator and rg_all. %s" $s.owner.role $s.readOnly.role $doc) -}}
+{{- end -}}
+{{- if ge (int $s.waitSeconds) (int $s.activeDeadlineSeconds) -}}
+{{- fail (printf "store.postgres.external.setup.waitSeconds (%d) must be less than store.postgres.external.setup.activeDeadlineSeconds (%d). %s" (int $s.waitSeconds) (int $s.activeDeadlineSeconds) $doc) -}}
+{{- end -}}
+{{- end -}}
+{{- end }}
+
+{{/*
+The roles the external setup Job manages, as a JSON array of
+{key, name, attrs, login, secret, usernameKey, passwordKey, env}:
+  - the owner, rg_evaluator and rg_remediator always. The migrations
+    grant to both application roles by name, so both must exist even
+    when only one App is configured;
+  - rg_all only for topology=all;
+  - the read-only login only when its Secret is set.
+A role with a Secret logs in and has its password reset on every run. A
+role without one is created NOLOGIN and otherwise left alone. `env` is
+the prefix of the role's env vars (RG_OWNER → RG_OWNER_PASSWORD).
+
+No role names NOSUPERUSER, unlike the baked list. On Postgres 16+ only a
+superuser may name the SUPERUSER attribute in ALTER ROLE, in either
+direction, so the RDS master's `ALTER ROLE ... NOSUPERUSER` fails with
+"permission denied to alter role". It is not needed: a non-superuser
+cannot create a superuser, and cannot alter one either, so if a role of
+one of these names already exists as a superuser the Job fails on its
+ALTER ROLE rather than adopt it.
+*/}}
+{{- define "repo-guardian.externalSetupRoles" -}}
+{{- $s := .Values.store.postgres.external.setup -}}
+{{- $roles := list
+    (dict "key" "owner" "name" $s.owner.role "attrs" "NOCREATEROLE")
+    (dict "key" "evaluator" "name" "rg_evaluator" "attrs" "")
+    (dict "key" "remediator" "name" "rg_remediator" "attrs" "") -}}
+{{- if eq .Values.topology "all" -}}
+{{- $roles = append $roles (dict "key" "all" "name" "rg_all" "attrs" "") -}}
+{{- end -}}
+{{- if $s.readOnly.existingSecret -}}
+{{- $roles = append $roles (dict "key" "readOnly" "name" $s.readOnly.role "attrs" "") -}}
+{{- end -}}
+{{- $out := list -}}
+{{- range $r := $roles -}}
+{{- $c := index $s $r.key -}}
+{{- /* `existingSecret: null` in an override deletes the key: nil, not "". */ -}}
+{{- $secret := default "" $c.existingSecret -}}
+{{- $out = append $out (merge (dict "login" (ne $secret "") "secret" $secret "usernameKey" $c.usernameKey "passwordKey" $c.passwordKey "env" (upper $r.name)) $r) -}}
+{{- end -}}
+{{- toJson $out -}}
+{{- end }}
+
+{{/*
+The external setup Job's SQL. Idempotent: every statement is safe to
+re-run, and the Job re-runs it whenever its name changes.
+
+It runs as an admin that is NOT a superuser (the RDS master), on
+Postgres 16+, which is why it is shaped the way it is:
+  - CREATEROLE gives the admin only ADMIN OPTION on a role it creates,
+    without SET, and creating or re-owning a database for another role
+    requires being able to SET ROLE to it. So the admin grants itself the
+    owner WITH SET TRUE first. INHERIT FALSE keeps the admin from holding
+    the owner's privileges implicitly.
+  - With INHERIT FALSE the admin does not count as the database's owner
+    once it belongs to the owner role, so the re-own is conditional (a
+    second ALTER DATABASE ... OWNER would fail "must be owner"), and
+    every grant in the application database runs under SET ROLE <owner>.
+    The admin could not grant on the owner's schema or tables otherwise.
+  - CREATE DATABASE cannot run in a DO block or a transaction, hence
+    SELECT ... \gexec.
+The read-only login's default privileges are set by the owner for the
+tables the owner's migrations create later; GRANT SELECT ON ALL TABLES
+covers the ones that already exist.
+*/}}
+{{- define "repo-guardian.externalSetupSQL" -}}
+{{- $s := .Values.store.postgres.external.setup -}}
+{{- $roles := include "repo-guardian.externalSetupRoles" . | fromJsonArray -}}
+{{- $owner := $s.owner.role -}}
+{{- $db := $s.database -}}
+{{- include "repo-guardian.rolesSQL" $roles }}
+{{- if eq .Values.topology "all" }}
+GRANT rg_evaluator, rg_remediator TO rg_all;
+{{- end }}
+GRANT {{ $owner }} TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+SELECT format('CREATE DATABASE %I OWNER %I', '{{ $db }}', '{{ $owner }}')
+  WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = '{{ $db }}') \gexec
+SELECT format('ALTER DATABASE %I OWNER TO %I', '{{ $db }}', '{{ $owner }}')
+  FROM pg_database d JOIN pg_roles r ON r.oid = d.datdba
+  WHERE d.datname = '{{ $db }}' AND r.rolname <> '{{ $owner }}' \gexec
+\connect {{ $db }}
+SET ROLE {{ $owner }};
+GRANT ALL ON SCHEMA public TO {{ $owner }};
+GRANT USAGE ON SCHEMA public TO rg_evaluator, rg_remediator;
+{{- if $s.readOnly.existingSecret }}
+GRANT CONNECT ON DATABASE {{ $db }} TO {{ $s.readOnly.role }};
+GRANT USAGE ON SCHEMA public TO {{ $s.readOnly.role }};
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO {{ $s.readOnly.role }};
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO {{ $s.readOnly.role }};
+{{- end }}
+RESET ROLE;
+{{- end }}
+
+{{/*
+The external setup Job's env: libpq's connection settings, the admin's
+credentials, and for each role with a Secret its username and password.
+Every credential is a secretKeyRef; nothing secret is in the manifest.
+PGDATABASE is the admin database: the application database may not exist
+yet.
+*/}}
+{{- define "repo-guardian.externalSetupEnv" -}}
+{{- $s := .Values.store.postgres.external.setup -}}
+- name: PGHOST
+  value: {{ $s.host | quote }}
+- name: PGPORT
+  value: {{ $s.port | quote }}
+- name: PGDATABASE
+  value: {{ $s.adminDatabase | quote }}
+- name: PGSSLMODE
+  value: {{ $s.sslmode | quote }}
+- name: PGCONNECT_TIMEOUT
+  value: "10"
+- name: PGUSER
+  valueFrom:
+    secretKeyRef:
+      name: {{ $s.admin.existingSecret | quote }}
+      key: {{ $s.admin.usernameKey | quote }}
+- name: PGPASSWORD
+  valueFrom:
+    secretKeyRef:
+      name: {{ $s.admin.existingSecret | quote }}
+      key: {{ $s.admin.passwordKey | quote }}
+{{- range $r := include "repo-guardian.externalSetupRoles" . | fromJsonArray }}
+{{- if $r.login }}
+- name: {{ $r.env }}_USERNAME
+  valueFrom:
+    secretKeyRef:
+      name: {{ $r.secret | quote }}
+      key: {{ $r.usernameKey | quote }}
+- name: {{ $r.env }}_PASSWORD
+  valueFrom:
+    secretKeyRef:
+      name: {{ $r.secret | quote }}
+      key: {{ $r.passwordKey | quote }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{/*
+psql -v flags binding each login role's password to :'<role>_pw'. The
+password travels as a psql variable and is quoted by psql; it is never
+interpolated into SQL text or a shell string.
+*/}}
+{{- define "repo-guardian.externalSetupPasswordVars" -}}
+{{- $flags := list -}}
+{{- range $r := include "repo-guardian.externalSetupRoles" . | fromJsonArray -}}
+{{- if $r.login -}}
+{{- $flags = append $flags (printf "-v %s_pw=\"$%s_PASSWORD\"" $r.name $r.env) -}}
+{{- end -}}
+{{- end -}}
+{{- join " " $flags -}}
+{{- end }}
+
+{{/*
+The external setup Job's shell script, in three steps:
+  1. Refuse a role Secret whose username is not the role the chart will
+     create, and an admin that is one of those roles, before any
+     connection is made (IMPL-0038 OQ5). The Secret also feeds the role's
+     DSN, so a mismatch would otherwise set a password on one role while
+     the workload logs in as another. The message names the Secret's key
+     and never the value it held: a `usernameKey` pointed at the password
+     by mistake must not put the password in the pod's log.
+  2. Wait for the instance to accept connections, by the clock: a
+     security group that drops packets makes each probe block for its
+     timeout, so counting attempts would outlive the Job's deadline and
+     the pod would be killed without saying why. validateExternalSetup
+     keeps waitSeconds below the deadline.
+  3. Run the SQL through one psql. VERBOSITY=terse keeps a failing
+     statement's text, which can hold a password, out of the pod's log.
+No `set -x`, and nothing echoes a password. A sibling of pgWaitScript
+rather than a parameter on it: the baked Jobs' render stays untouched.
+*/}}
+{{- define "repo-guardian.externalSetupScript" -}}
+{{- $s := .Values.store.postgres.external.setup -}}
+set -eu
+check_username() {
+  if [ "$3" != "$1" ]; then
+    echo "role $1: key \"$2\" of its Secret does not hold \"$1\", the role the chart creates" >&2
+    exit 1
+  fi
+  if [ "$PGUSER" = "$1" ]; then
+    echo "role $1 is the admin the Job connects as: give the role another name" >&2
+    exit 1
+  fi
+}
+{{- range $r := include "repo-guardian.externalSetupRoles" . | fromJsonArray }}
+{{- if $r.login }}
+check_username {{ $r.name }} {{ $r.usernameKey | squote }} "${{ $r.env }}_USERNAME"
+{{- end }}
+{{- end }}
+deadline=$(($(date +%s) + {{ int $s.waitSeconds }}))
+i=0
+until pg_isready -q -t 5; do
+  i=$((i + 1))
+  if [ "$(date +%s)" -ge "$deadline" ]; then
+    echo "postgres not accepting connections after {{ int $s.waitSeconds }}s" >&2
+    exit 1
+  fi
+  echo "waiting for postgres (attempt $i)"
+  sleep 4
+done
+psql --no-psqlrc -v ON_ERROR_STOP=1 -v VERBOSITY=terse {{ include "repo-guardian.externalSetupPasswordVars" . }} <<'SQL'
+{{- include "repo-guardian.externalSetupSQL" . }}
+SQL
+{{- end }}
+
+{{/*
+The external setup Job's `spec`, as one helper so the name hash below
+covers every byte of it. A Job's pod template is immutable, and in
+argocd mode the Job is a plain resource that stays in the cluster: a
+change here under an unchanged name would fail the sync on the immutable
+field instead of running the Job again.
+
+The pod's labels are the selector labels, not the chart labels: those
+carry the chart and app versions, and would rename (and re-run) the Job
+on every chart upgrade that changes nothing it does.
+
+Hardening: uid/gid 999 is the postgres user in the official image (the
+Job needs no particular uid, only a non-root one); no ServiceAccount
+token, psql talks to nothing but the database; a read-only root with an
+in-memory /tmp, where the image's shell spools the SQL heredoc. No
+ttlSecondsAfterFinished in either mode: a TTL deletes the finished Job,
+and Argo CD then sees a missing resource and creates (runs) it again on
+every sync.
+*/}}
+{{- define "repo-guardian.externalSetupSpec" -}}
+{{- $s := .Values.store.postgres.external.setup -}}
+backoffLimit: {{ $s.backoffLimit }}
+activeDeadlineSeconds: {{ $s.activeDeadlineSeconds }}
+template:
+  metadata:
+    labels:
+      {{- include "repo-guardian.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: postgres-setup
+  spec:
+    restartPolicy: Never
+    automountServiceAccountToken: false
+    {{- with .Values.imagePullSecrets }}
+    imagePullSecrets:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 999
+      runAsGroup: 999
+      seccompProfile:
+        type: RuntimeDefault
+    containers:
+      - name: setup
+        image: {{ $s.image | default .Values.store.postgres.baked.image | quote }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop:
+              - ALL
+        command: ["/bin/sh", "-c"]
+        args:
+          - |
+            {{- include "repo-guardian.externalSetupScript" . | nindent 12 }}
+        env:
+          {{- include "repo-guardian.externalSetupEnv" . | nindent 10 }}
+        {{- with $s.resources }}
+        resources:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        volumeMounts:
+          - name: tmp
+            mountPath: /tmp
+    volumes:
+      - name: tmp
+        emptyDir:
+          medium: Memory
+          sizeLimit: 16Mi
+{{- end }}
+
+{{/*
+The first 8 hex characters of a sha256 over the Job's whole spec and
+`revision` (IMPL-0038 OQ3). The spec holds the script (so the SQL, the
+role and database names, the topology's role set), the image, the
+connection settings, every Secret name and key, the deadlines and the
+resources. It holds no Secret value: a rotated password changes nothing
+here, which is what `revision` is for.
+*/}}
+{{- define "repo-guardian.externalSetupHash" -}}
+{{- $s := .Values.store.postgres.external.setup -}}
+{{- printf "%s\n%s" (include "repo-guardian.externalSetupSpec" .) ($s.revision | toString) | sha256sum | trunc 8 -}}
+{{- end }}
+
+{{/*
+The external setup Job's name. argocd mode: a plain resource named by its
+content, so a change makes a new Job (Argo CD runs it in wave 1 and
+prunes the old one) and no change leaves the finished Job in place, in
+sync, not run again. helm mode: a hook Helm deletes and recreates, so a
+fixed name.
+*/}}
+{{- define "repo-guardian.externalSetupName" -}}
+{{- /* The Job controller copies the name into the pod's job-name label,
+whose value is capped at 63 characters: 45 + "-db-setup" + "-" + 8. */ -}}
+{{- $base := printf "%s-db-setup" (include "repo-guardian.fullname" . | trunc 45 | trimSuffix "-") -}}
+{{- if eq .Values.store.postgres.external.setup.mode "argocd" -}}
+{{- printf "%s-%s" $base (include "repo-guardian.externalSetupHash" .) -}}
+{{- else -}}
+{{- $base -}}
+{{- end -}}
 {{- end }}

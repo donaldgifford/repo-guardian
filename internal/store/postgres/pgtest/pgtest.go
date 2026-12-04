@@ -7,12 +7,14 @@ package pgtest
 import (
 	"context"
 	"net/url"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/testcontainers/testcontainers-go"
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
+	"github.com/testcontainers/testcontainers-go/network"
 	"github.com/testcontainers/testcontainers-go/wait"
 
 	"github.com/donaldgifford/repo-guardian/internal/store/postgres"
@@ -60,6 +62,131 @@ func Start(tb testing.TB) string {
 	return dsn
 }
 
+// RDSAdminPassword is the simulated RDS master's password. It carries
+// the characters a generated password can and that break naive quoting
+// in a shell string, a SQL literal or a URL.
+const RDSAdminPassword = `p'w"d $x\y` + "`z` %41;--"
+
+// RDSAdmin is a database reachable two ways: from the test process
+// through the mapped port, and from another container on Network by the
+// alias Host.
+type RDSAdmin struct {
+	// Network is the Docker network the database is attached to.
+	Network *testcontainers.DockerNetwork
+	// Host and Port address the database from inside Network.
+	Host string
+	Port string
+	// User and Password are the admin's: NOSUPERUSER CREATEROLE CREATEDB.
+	User     string
+	Password string
+	// superDSN is the container's superuser, for assertions only.
+	superDSN string
+}
+
+// DSN connects from the test process as user to database.
+func (a *RDSAdmin) DSN(tb testing.TB, user, password, database string) string {
+	tb.Helper()
+
+	u, err := url.Parse(a.superDSN)
+	if err != nil {
+		tb.Fatalf("pgtest: parse dsn: %v", err)
+	}
+
+	u.User = url.UserPassword(user, password)
+	u.Path = "/" + database
+
+	return u.String()
+}
+
+// SuperDSN connects as the container's superuser to database. Tests use
+// it only to read catalogs or to arrange a precondition, never to run
+// the code under test.
+func (a *RDSAdmin) SuperDSN(tb testing.TB, database string) string {
+	tb.Helper()
+
+	u, err := url.Parse(a.superDSN)
+	if err != nil {
+		tb.Fatalf("pgtest: parse dsn: %v", err)
+	}
+
+	u.Path = "/" + database
+
+	return u.String()
+}
+
+// StartAsRDSAdmin runs a fresh Postgres on its own Docker network and
+// creates an admin shaped like the Amazon RDS master user: not a
+// superuser, with CREATEROLE and CREATEDB (IMPL-0038). A second
+// container on the same network reaches the database at Host:Port.
+//
+// What it cannot simulate: membership in rds_superuser and
+// rds.force_ssl. The role semantics that matter to the chart's setup Job
+// (Postgres 16+ membership options under a non-superuser CREATEROLE
+// user) are the server's own and are the same here.
+func StartAsRDSAdmin(tb testing.TB) *RDSAdmin {
+	tb.Helper()
+
+	ctx := context.Background()
+
+	nw, err := network.New(ctx)
+	if err != nil {
+		tb.Fatalf("pgtest: create network: %v", err)
+	}
+
+	tb.Cleanup(func() {
+		if err := nw.Remove(context.Background()); err != nil {
+			tb.Logf("pgtest: remove network: %v", err)
+		}
+	})
+
+	const alias = "db"
+
+	container, err := tcpostgres.Run(ctx, Image,
+		tcpostgres.WithDatabase("repoguardian_test"),
+		tcpostgres.WithUsername("test"),
+		tcpostgres.WithPassword("test"),
+		network.WithNetwork([]string{alias}, nw),
+		testcontainers.WithWaitStrategy(
+			wait.ForLog("database system is ready to accept connections").
+				WithOccurrence(2).
+				WithStartupTimeout(60*time.Second),
+		),
+	)
+	if err != nil {
+		tb.Fatalf("pgtest: start postgres: %v", err)
+	}
+
+	tb.Cleanup(func() {
+		if err := testcontainers.TerminateContainer(container); err != nil {
+			tb.Logf("pgtest: terminate postgres: %v", err)
+		}
+	})
+
+	dsn, err := container.ConnectionString(ctx, "sslmode=disable")
+	if err != nil {
+		tb.Fatalf("pgtest: connection string: %v", err)
+	}
+
+	conn, err := pgx.Connect(ctx, dsn)
+	if err != nil {
+		tb.Fatalf("pgtest: connect: %v", err)
+	}
+
+	defer conn.Close(ctx) //nolint:errcheck // test cleanup; nothing to recover
+
+	const user = "rds_admin"
+
+	// CREATE ROLE takes no bind parameter for the password; quote it as
+	// a literal the way the server expects.
+	stmt := "CREATE ROLE " + user + " LOGIN NOSUPERUSER CREATEROLE CREATEDB PASSWORD '" +
+		strings.ReplaceAll(RDSAdminPassword, "'", "''") + "'"
+	if _, err := conn.Exec(ctx, stmt); err != nil {
+		tb.Fatalf("pgtest: create rds admin: %v", err)
+	}
+
+	return &RDSAdmin{Network: nw, Host: alias, Port: "5432", User: user, Password: RDSAdminPassword, superDSN: dsn}
+}
+
 // The controls roles (DESIGN-0032 D8, D31). Each logs in with its name
 // as its password; the chart's init script and the external-mode SQL in
 // docs/operations/v2-onboarding.md create the same roles.
@@ -91,8 +218,11 @@ type ControlsDSNs struct {
 // ControlsRoles provisions the controls roles the way the chart and the
 // external-database docs do, then returns a DSN for each. Migrations
 // grant to the application roles and never create them, so this runs
-// before any migration, as the admin in dsn. Keep the statements in step
-// with the chart's store-postgres-roles init script.
+// before any migration, as the admin in dsn. The role statements live in
+// three places; keep them in step: here, the chart's baked
+// store-postgres-roles init script and hook Job, and the chart's
+// external setup Job (repo-guardian.externalSetupSQL, IMPL-0038), which
+// TestExternalSetup_* runs against a non-superuser admin.
 func ControlsRoles(tb testing.TB, dsn string) ControlsDSNs {
 	tb.Helper()
 

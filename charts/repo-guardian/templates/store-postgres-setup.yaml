@@ -1,0 +1,42 @@
+{{- if include "repo-guardian.externalSetupEnabled" . }}
+{{- include "repo-guardian.validateExternalSetup" . }}
+{{- $s := .Values.store.postgres.external.setup }}
+# The external Postgres setup Job (IMPL-0038): as the instance's admin,
+# creates the database if it is missing, creates or updates the controls
+# roles, resets each password from its Secret, and applies ownership,
+# grants and default privileges. Idempotent. Rendered only on
+# store.postgres.mode=external with store.postgres.external.setup.enabled.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "repo-guardian.externalSetupName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "repo-guardian.labels" . | nindent 4 }}
+    app.kubernetes.io/component: postgres-setup
+  annotations:
+    {{- if eq $s.mode "argocd" }}
+    # A plain resource in sync wave 1, ahead of the migrate Job's wave 2.
+    # Three things are absent on purpose:
+    #   - argocd.argoproj.io/hook: Argo CD runs a Sync hook on every
+    #     sync. As a plain resource named by a hash of its content, this
+    #     Job runs once per change and then sits finished and in sync.
+    #   - helm.sh/hook: Argo CD maps pre-install/pre-upgrade to PreSync,
+    #     which runs on every sync too.
+    #   - ttlSecondsAfterFinished: Argo CD would see the deleted Job as
+    #     missing and create it again.
+    argocd.argoproj.io/sync-wave: "1"
+    {{- else }}
+    # A Helm hook: before the release's resources on install and
+    # upgrade, ahead of the migrate hook (weight 0). The database is
+    # external, so nothing in the release has to exist first. The Argo
+    # CD annotations put it on the chart's sync ladder if this mode is
+    # used under Argo CD anyway: a Sync hook in wave 1, on every sync.
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+    helm.sh/hook-weight: "-5"
+    {{- include "repo-guardian.argoHook" "1" | nindent 4 }}
+    {{- end }}
+spec:
+  {{- include "repo-guardian.externalSetupSpec" . | nindent 2 }}
+{{- end }}

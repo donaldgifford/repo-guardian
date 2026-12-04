@@ -66,6 +66,200 @@
             "maxConns": {
               "const": "REMOVED in the controls switch-over — see docs/operations/v2-migration.md#controls-chart-values",
               "description": "REMOVED in the controls switch-over (IMPL-0029): use evaluator.dbPoolSize and remediator.dbPoolSize. See docs/operations/v2-migration.md#controls-chart-values."
+            },
+            "external": {
+              "type": "object",
+              "properties": {
+                "setup": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "mode": {
+                      "description": "How the setup Job is delivered. Required when enabled.",
+                      "type": "string",
+                      "enum": [
+                        "",
+                        "argocd",
+                        "helm"
+                      ]
+                    },
+                    "revision": {
+                      "type": "string"
+                    },
+                    "host": {
+                      "type": "string"
+                    },
+                    "port": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 65535
+                    },
+                    "database": {
+                      "type": "string",
+                      "pattern": "^[a-z_][a-z0-9_]{0,62}$",
+                      "description": "Rendered into SQL as an identifier."
+                    },
+                    "adminDatabase": {
+                      "type": "string",
+                      "pattern": "^[a-z_][a-z0-9_]{0,62}$",
+                      "description": "Rendered into SQL as an identifier."
+                    },
+                    "sslmode": {
+                      "description": "require encrypts the connection. disable is for a database with no TLS. verify-ca and verify-full are not offered: the Job mounts no CA bundle.",
+                      "type": "string",
+                      "enum": [
+                        "disable",
+                        "require"
+                      ]
+                    },
+                    "image": {
+                      "type": "string"
+                    },
+                    "admin": {
+                      "type": "object",
+                      "properties": {
+                        "existingSecret": {
+                          "type": "string"
+                        },
+                        "usernameKey": {
+                          "type": "string",
+                          "minLength": 1,
+                          "pattern": "^[-._a-zA-Z0-9]+$"
+                        },
+                        "passwordKey": {
+                          "type": "string",
+                          "minLength": 1,
+                          "pattern": "^[-._a-zA-Z0-9]+$"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "owner": {
+                      "type": "object",
+                      "properties": {
+                        "role": {
+                          "type": "string",
+                          "pattern": "^[a-z_][a-z0-9_]{0,62}$",
+                          "description": "Rendered into SQL as an identifier."
+                        },
+                        "existingSecret": {
+                          "type": "string"
+                        },
+                        "usernameKey": {
+                          "type": "string",
+                          "minLength": 1,
+                          "pattern": "^[-._a-zA-Z0-9]+$"
+                        },
+                        "passwordKey": {
+                          "type": "string",
+                          "minLength": 1,
+                          "pattern": "^[-._a-zA-Z0-9]+$"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "evaluator": {
+                      "type": "object",
+                      "properties": {
+                        "existingSecret": {
+                          "type": "string"
+                        },
+                        "usernameKey": {
+                          "type": "string",
+                          "minLength": 1,
+                          "pattern": "^[-._a-zA-Z0-9]+$"
+                        },
+                        "passwordKey": {
+                          "type": "string",
+                          "minLength": 1,
+                          "pattern": "^[-._a-zA-Z0-9]+$"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "remediator": {
+                      "type": "object",
+                      "properties": {
+                        "existingSecret": {
+                          "type": "string"
+                        },
+                        "usernameKey": {
+                          "type": "string",
+                          "minLength": 1,
+                          "pattern": "^[-._a-zA-Z0-9]+$"
+                        },
+                        "passwordKey": {
+                          "type": "string",
+                          "minLength": 1,
+                          "pattern": "^[-._a-zA-Z0-9]+$"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "all": {
+                      "type": "object",
+                      "properties": {
+                        "existingSecret": {
+                          "type": "string"
+                        },
+                        "usernameKey": {
+                          "type": "string",
+                          "minLength": 1,
+                          "pattern": "^[-._a-zA-Z0-9]+$"
+                        },
+                        "passwordKey": {
+                          "type": "string",
+                          "minLength": 1,
+                          "pattern": "^[-._a-zA-Z0-9]+$"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "readOnly": {
+                      "type": "object",
+                      "properties": {
+                        "role": {
+                          "type": "string",
+                          "pattern": "^[a-z_][a-z0-9_]{0,62}$",
+                          "description": "Rendered into SQL as an identifier."
+                        },
+                        "existingSecret": {
+                          "type": "string"
+                        },
+                        "usernameKey": {
+                          "type": "string",
+                          "minLength": 1,
+                          "pattern": "^[-._a-zA-Z0-9]+$"
+                        },
+                        "passwordKey": {
+                          "type": "string",
+                          "minLength": 1,
+                          "pattern": "^[-._a-zA-Z0-9]+$"
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    "backoffLimit": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "activeDeadlineSeconds": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "waitSeconds": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "resources": {
+                      "type": "object"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
             }
           }
         },

@@ -865,8 +865,8 @@ SELECT NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{{ $r.name }}') AS mi
   CREATE ROLE {{ $r.name }};
 \endif
 {{- if $r.login }}
-ALTER ROLE {{ $r.name }} WITH LOGIN {{ $r.attrs }} PASSWORD :'{{ $r.name }}_pw';
-{{- else }}
+ALTER ROLE {{ $r.name }} WITH LOGIN{{ with $r.attrs }} {{ . }}{{ end }} PASSWORD :'{{ $r.name }}_pw';
+{{- else if $r.attrs }}
 ALTER ROLE {{ $r.name }} WITH {{ $r.attrs }};
 {{- end }}
 {{- end }}
@@ -1127,18 +1127,26 @@ The roles the external setup Job manages, as a JSON array of
 A role with a Secret logs in and has its password reset on every run. A
 role without one is created NOLOGIN and otherwise left alone. `env` is
 the prefix of the role's env vars (RG_OWNER → RG_OWNER_PASSWORD).
+
+No role names NOSUPERUSER, unlike the baked list. On Postgres 16+ only a
+superuser may name the SUPERUSER attribute in ALTER ROLE, in either
+direction, so the RDS master's `ALTER ROLE ... NOSUPERUSER` fails with
+"permission denied to alter role". It is not needed: a non-superuser
+cannot create a superuser, and cannot alter one either, so if a role of
+one of these names already exists as a superuser the Job fails on its
+ALTER ROLE rather than adopt it.
 */}}
 {{- define "repo-guardian.externalSetupRoles" -}}
 {{- $s := .Values.store.postgres.external.setup -}}
 {{- $roles := list
-    (dict "key" "owner" "name" $s.owner.role "attrs" "NOSUPERUSER NOCREATEROLE")
-    (dict "key" "evaluator" "name" "rg_evaluator" "attrs" "NOSUPERUSER")
-    (dict "key" "remediator" "name" "rg_remediator" "attrs" "NOSUPERUSER") -}}
+    (dict "key" "owner" "name" $s.owner.role "attrs" "NOCREATEROLE")
+    (dict "key" "evaluator" "name" "rg_evaluator" "attrs" "")
+    (dict "key" "remediator" "name" "rg_remediator" "attrs" "") -}}
 {{- if eq .Values.topology "all" -}}
-{{- $roles = append $roles (dict "key" "all" "name" "rg_all" "attrs" "NOSUPERUSER") -}}
+{{- $roles = append $roles (dict "key" "all" "name" "rg_all" "attrs" "") -}}
 {{- end -}}
 {{- if $s.readOnly.existingSecret -}}
-{{- $roles = append $roles (dict "key" "readOnly" "name" $s.readOnly.role "attrs" "NOSUPERUSER") -}}
+{{- $roles = append $roles (dict "key" "readOnly" "name" $s.readOnly.role "attrs" "") -}}
 {{- end -}}
 {{- $out := list -}}
 {{- range $r := $roles -}}

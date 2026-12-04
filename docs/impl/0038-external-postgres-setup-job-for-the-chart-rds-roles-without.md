@@ -303,7 +303,7 @@ store:
 <!--docz:tasks:start-->
 #### Tasks
 
-- [ ] 1.1 Add the `store.postgres.external.setup` block to
+- [x] 1.1 Add the `store.postgres.external.setup` block to
   `values.yaml` with helm-docs comments on every key, including the
   "instance endpoint, never RDS Proxy" note on `host`.
 - [ ] 1.2 Add the block to `values.schema.json`: types, `mode` enum

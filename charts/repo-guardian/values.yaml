@@ -599,6 +599,113 @@ store:
           labels:
             bgp.cilium.io/advertise-service: default
             bgp.cilium.io/ip-pool: default
+    # -- External-Postgres-only configuration (IMPL-0038).
+    external:
+      # The database setup Job: connects as the instance's admin (on RDS
+      # the master user) and creates or updates the controls roles, so
+      # nobody runs the role SQL by hand. Requires mode=external and
+      # store.controls.enabled. See
+      # docs/operations/aws.md#database-setup-job.
+      setup:
+        # -- Render the setup Job. Off by default: external installs
+        # render exactly as before.
+        enabled: false
+        # -- How the Job is delivered. Required when enabled; there is no
+        # default. `argocd`: a plain resource in sync wave 1 whose name
+        # carries a hash of its spec, so it runs once per change and not
+        # on every sync. `helm`: a pre-install,pre-upgrade hook.
+        mode: ""
+        # -- Free-form value folded into the Job name's hash. Change it to
+        # re-run the Job with nothing else changed, e.g. after rotating a
+        # password in a role's Secret.
+        revision: ""
+        # -- The database instance's endpoint. Point at the instance or
+        # cluster endpoint, never RDS Proxy: the Job runs CREATE DATABASE
+        # and role DDL.
+        host: ""
+        # -- The instance's port.
+        port: 5432
+        # -- The application database. Created when missing.
+        database: repoguardian
+        # -- The database the Job first connects to, to create roles and
+        # the application database.
+        adminDatabase: postgres
+        # -- libpq sslmode for the Job's connection. RDS with
+        # rds.force_ssl=1 needs at least `require`.
+        sslmode: require
+        # -- Image carrying psql and pg_isready. Empty uses
+        # `store.postgres.baked.image`.
+        image: ""
+        admin:
+          # -- Secret holding the admin's credentials. Required.
+          existingSecret: ""
+          # -- Key holding the admin's username.
+          usernameKey: username
+          # -- Key holding the admin's password.
+          passwordKey: password
+        owner:
+          # -- The owner role: owns the database and runs
+          # `repo-guardian migrate`. NOSUPERUSER NOCREATEROLE.
+          role: rg_owner
+          # -- Secret holding the owner's credentials. Required.
+          existingSecret: ""
+          # -- Key holding the username. The Job refuses to run when it
+          # differs from `role`.
+          usernameKey: username
+          # -- Key holding the password.
+          passwordKey: password
+        evaluator:
+          # -- Secret holding rg_evaluator's credentials. Required when
+          # evaluator pods run (split with github.eval.appId).
+          existingSecret: ""
+          # -- Key holding the username; must be `rg_evaluator`.
+          usernameKey: username
+          # -- Key holding the password.
+          passwordKey: password
+        remediator:
+          # -- Secret holding rg_remediator's credentials. Required when
+          # remediator pods run (split with github.remediate.appId).
+          existingSecret: ""
+          # -- Key holding the username; must be `rg_remediator`.
+          usernameKey: username
+          # -- Key holding the password.
+          passwordKey: password
+        all:
+          # -- Secret holding rg_all's credentials. Required with
+          # `topology: all`; the role is created only there.
+          existingSecret: ""
+          # -- Key holding the username; must be `rg_all`.
+          usernameKey: username
+          # -- Key holding the password.
+          passwordKey: password
+        readOnly:
+          # -- The API's read-only login. Never `repoguardian_ro`: the
+          # migrations grant to that name when it exists.
+          role: rg_api_ro
+          # -- Secret holding the read-only login's credentials. The role
+          # is created only when this is set; required for a split API.
+          existingSecret: ""
+          # -- Key holding the username. The Job refuses to run when it
+          # differs from `role`.
+          usernameKey: username
+          # -- Key holding the password.
+          passwordKey: password
+        # -- Job retries before it is marked failed.
+        backoffLimit: 6
+        # -- Upper bound on the Job's run time, in seconds.
+        activeDeadlineSeconds: 300
+        # -- How long the Job waits for the instance to accept
+        # connections, in seconds. Must be less than
+        # `activeDeadlineSeconds`.
+        waitSeconds: 240
+        # -- Resources for the setup container.
+        resources:
+          requests:
+            cpu: 50m
+            memory: 64Mi
+          limits:
+            cpu: 500m
+            memory: 128Mi
   # -- The controls line's database roles (IMPL-0028 Phase 6,
   # DESIGN-0032 D31): rg_evaluator, rg_remediator and rg_all, and in
   # baked mode a non-superuser owner, rg_owner, for the migrate Job.

@@ -369,7 +369,7 @@ store:
   `psql --no-psqlrc -v ON_ERROR_STOP=1 -v VERBOSITY=terse <vars>
   <<'SQL'`. As built, the wait is a sibling of `pgWaitScript`, not a
   parameter on it, so the baked render is untouched.
-- [ ] 1.8 Add `templates/store-postgres-setup.yaml` with a minimal Job
+- [x] 1.8 Add `templates/store-postgres-setup.yaml` with a minimal Job
   (fixed name, the image, the script, the env, `namespace: {{
   .Release.Namespace }}`), gated on `externalSetupEnabled`.
 - [ ] 1.9 `make helm-lint` and `make helm-unittest` pass with no

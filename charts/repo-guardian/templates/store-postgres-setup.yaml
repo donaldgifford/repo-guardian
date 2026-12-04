@@ -1,0 +1,36 @@
+{{- if include "repo-guardian.externalSetupEnabled" . }}
+{{- include "repo-guardian.validateExternalSetup" . }}
+{{- $s := .Values.store.postgres.external.setup }}
+# The external Postgres setup Job (IMPL-0038): as the instance's admin,
+# creates the database if it is missing, creates or updates the controls
+# roles, resets each password from its Secret, and applies ownership,
+# grants and default privileges. Idempotent. Rendered only on
+# store.postgres.mode=external with store.postgres.external.setup.enabled.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "repo-guardian.fullname" . }}-db-setup
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "repo-guardian.labels" . | nindent 4 }}
+    app.kubernetes.io/component: postgres-setup
+spec:
+  backoffLimit: {{ $s.backoffLimit }}
+  activeDeadlineSeconds: {{ $s.activeDeadlineSeconds }}
+  template:
+    metadata:
+      labels:
+        {{- include "repo-guardian.labels" . | nindent 8 }}
+        app.kubernetes.io/component: postgres-setup
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: setup
+          image: {{ $s.image | default .Values.store.postgres.baked.image | quote }}
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              {{- include "repo-guardian.externalSetupScript" . | nindent 14 }}
+          env:
+            {{- include "repo-guardian.externalSetupEnv" . | nindent 12 }}
+{{- end }}

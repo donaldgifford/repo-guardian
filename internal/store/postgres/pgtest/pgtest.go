@@ -84,7 +84,7 @@ type RDSAdmin struct {
 }
 
 // DSN connects from the test process as user to database.
-func (a RDSAdmin) DSN(tb testing.TB, user, password, database string) string {
+func (a *RDSAdmin) DSN(tb testing.TB, user, password, database string) string {
 	tb.Helper()
 
 	u, err := url.Parse(a.superDSN)
@@ -101,7 +101,7 @@ func (a RDSAdmin) DSN(tb testing.TB, user, password, database string) string {
 // SuperDSN connects as the container's superuser to database. Tests use
 // it only to read catalogs or to arrange a precondition, never to run
 // the code under test.
-func (a RDSAdmin) SuperDSN(tb testing.TB, database string) string {
+func (a *RDSAdmin) SuperDSN(tb testing.TB, database string) string {
 	tb.Helper()
 
 	u, err := url.Parse(a.superDSN)
@@ -123,7 +123,7 @@ func (a RDSAdmin) SuperDSN(tb testing.TB, database string) string {
 // rds.force_ssl. The role semantics that matter to the chart's setup Job
 // (Postgres 16+ membership options under a non-superuser CREATEROLE
 // user) are the server's own and are the same here.
-func StartAsRDSAdmin(tb testing.TB) RDSAdmin {
+func StartAsRDSAdmin(tb testing.TB) *RDSAdmin {
 	tb.Helper()
 
 	ctx := context.Background()
@@ -184,7 +184,7 @@ func StartAsRDSAdmin(tb testing.TB) RDSAdmin {
 		tb.Fatalf("pgtest: create rds admin: %v", err)
 	}
 
-	return RDSAdmin{Network: nw, Host: alias, Port: "5432", User: user, Password: RDSAdminPassword, superDSN: dsn}
+	return &RDSAdmin{Network: nw, Host: alias, Port: "5432", User: user, Password: RDSAdminPassword, superDSN: dsn}
 }
 
 // The controls roles (DESIGN-0032 D8, D31). Each logs in with its name

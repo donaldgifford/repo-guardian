@@ -1,0 +1,42 @@
+# Values the external setup Job integration test renders
+# (externalsetup_integration_test.go, IMPL-0038). A split deployment with
+# both Apps and the API on external Postgres, the shape docs/operations/aws.md
+# describes. The test supplies the Secrets' contents; the names here are
+# what the rendered Job must reference.
+temporal:
+  address: temporal:7233
+policy:
+  files:
+    enterprise.hcl: "enterprise {}"
+github:
+  eval: {appId: "11", existingSecret: rg-eval}
+  remediate: {appId: "22", existingSecret: rg-remediate}
+api:
+  enabled: true
+  auth:
+    issuer: https://idp.example.com
+  roDsn:
+    existingSecret: db-ro-dsn
+store:
+  postgres:
+    mode: external
+    existingSecret: db-owner-dsn
+    external:
+      setup:
+        enabled: true
+        mode: argocd
+        # The Docker network alias pgtest.StartAsRDSAdmin gives the database.
+        host: db
+        # The test database has no TLS. RDS's rds.force_ssl is not simulated.
+        sslmode: disable
+        waitSeconds: 60
+        activeDeadlineSeconds: 120
+        admin: {existingSecret: db-admin}
+        owner: {existingSecret: db-owner}
+        evaluator: {existingSecret: db-evaluator}
+        remediator: {existingSecret: db-remediator}
+        readOnly: {existingSecret: db-ro}
+  controls:
+    enabled: true
+    evaluator: {existingSecret: db-evaluator-dsn}
+    remediator: {existingSecret: db-remediator-dsn}

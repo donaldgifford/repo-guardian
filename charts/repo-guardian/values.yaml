@@ -630,8 +630,10 @@ store:
         # -- The database the Job first connects to, to create roles and
         # the application database.
         adminDatabase: postgres
-        # -- libpq sslmode for the Job's connection. RDS with
-        # rds.force_ssl=1 needs at least `require`.
+        # -- libpq sslmode for the Job's connection: `require` (encrypted;
+        # what RDS with rds.force_ssl=1 accepts) or `disable` (a database
+        # with no TLS). The Job mounts no CA bundle, so the verify modes
+        # are not offered.
         sslmode: require
         # -- Image carrying psql and pg_isready. Empty uses
         # `store.postgres.baked.image`.

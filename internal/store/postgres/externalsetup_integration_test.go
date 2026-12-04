@@ -689,17 +689,26 @@ func TestExternalSetup_RefusesAMismatchedUsername(t *testing.T) {
 
 	admin := startRDS(t)
 	secrets := defaultSetupSecrets(admin)
-	secrets["db-evaluator"]["username"] = "rg_wrong"
+	// The likeliest way to get here is a usernameKey pointed at the
+	// password, so the value under that key is treated as a secret: the
+	// message names the role and the key, never what the key held.
+	const held = "not-the-role-and-maybe-a-password"
+
+	secrets["db-evaluator"]["username"] = held
 
 	code, out := runSetupJob(t, admin, renderSetupJob(t), secrets)
 	if code == 0 {
 		t.Fatalf("setup Job succeeded with a mismatched username:\n%s", out)
 	}
 
-	for _, want := range []string{pgtest.EvaluatorRole, "rg_wrong"} {
+	for _, want := range []string{pgtest.EvaluatorRole, `key "username"`} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output does not name %q:\n%s", want, out)
 		}
+	}
+
+	if strings.Contains(out, held) {
+		t.Errorf("output prints the value the Secret held under its username key:\n%s", out)
 	}
 
 	// Refused before any SQL: nothing was created.

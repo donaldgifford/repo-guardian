@@ -26,6 +26,12 @@ updated the controls roles on {{ .Values.store.postgres.external.setup.host }}.
 After rotating a role's password in its Secret, change
 store.postgres.external.setup.revision so the Job runs again, then
 restart the workloads so they reconnect with the new password.
+{{- if eq .Values.store.postgres.external.setup.mode "argocd" }}
+If the Job failed (a Secret not there yet, a security group not open),
+fix the cause and then delete the Job or change setup.revision: its name
+only changes with its content, so Argo CD will not run a failed one
+again by itself, and the migrate Job and the workloads wait behind it.
+{{- end }}
 {{- end }}
 
 

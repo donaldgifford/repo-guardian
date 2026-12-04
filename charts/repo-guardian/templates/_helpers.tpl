@@ -1090,6 +1090,13 @@ Every message names the value and the page that documents the Job.
 {{- if not $s.host -}}
 {{- fail (printf "store.postgres.external.setup.host is required: the database instance's endpoint, never RDS Proxy. %s" $doc) -}}
 {{- end -}}
+{{- /* An RDS Proxy endpoint is <name>.proxy-<id>.<region>.rds.amazonaws.com. */ -}}
+{{- if contains ".proxy-" $s.host -}}
+{{- fail (printf "store.postgres.external.setup.host (%s) is an RDS Proxy endpoint: the Job creates a database and roles as the admin and must connect to the instance or cluster writer endpoint. %s" $s.host $doc) -}}
+{{- end -}}
+{{- if has $s.database (list $s.adminDatabase "postgres" "template0" "template1") -}}
+{{- fail (printf "store.postgres.external.setup.database (%s) must be a database of its own, not the admin database (%s) or a template: the Job makes the owner role its owner. %s" $s.database $s.adminDatabase $doc) -}}
+{{- end -}}
 {{- $needs := list "admin" "owner" -}}
 {{- if eq .Values.topology "all" -}}
 {{- if or .Values.github.eval.appId .Values.github.remediate.appId }}{{ $needs = append $needs "all" }}{{ end -}}
@@ -1104,8 +1111,13 @@ Every message names the value and the page that documents the Job.
 {{- end -}}
 {{- end -}}
 {{- range $k := list "owner" "readOnly" -}}
-{{- if eq (index $s $k).role "repoguardian_ro" -}}
+{{- $role := (index $s $k).role -}}
+{{- if eq $role "repoguardian_ro" -}}
 {{- fail (printf "store.postgres.external.setup.%s.role must not be repoguardian_ro: the migrations grant to a role of that name when it exists. %s" $k $doc) -}}
+{{- end -}}
+{{- /* Names the schema's pattern admits and Postgres refuses or reserves. */ -}}
+{{- if or (hasPrefix "pg_" $role) (has $role (list "public" "none" "user" "current_user" "current_role" "session_user" "postgres" "rds_superuser" "rdsadmin")) -}}
+{{- fail (printf "store.postgres.external.setup.%s.role (%s) is a name Postgres or RDS reserves. %s" $k $role $doc) -}}
 {{- end -}}
 {{- end -}}
 {{- $names := list $s.owner.role $s.readOnly.role "rg_evaluator" "rg_remediator" "rg_all" -}}
@@ -1153,7 +1165,9 @@ ALTER ROLE rather than adopt it.
 {{- $out := list -}}
 {{- range $r := $roles -}}
 {{- $c := index $s $r.key -}}
-{{- $out = append $out (merge (dict "login" (ne $c.existingSecret "") "secret" $c.existingSecret "usernameKey" $c.usernameKey "passwordKey" $c.passwordKey "env" (upper $r.name)) $r) -}}
+{{- /* `existingSecret: null` in an override deletes the key: nil, not "". */ -}}
+{{- $secret := default "" $c.existingSecret -}}
+{{- $out = append $out (merge (dict "login" (ne $secret "") "secret" $secret "usernameKey" $c.usernameKey "passwordKey" $c.passwordKey "env" (upper $r.name)) $r) -}}
 {{- end -}}
 {{- toJson $out -}}
 {{- end }}
@@ -1230,25 +1244,25 @@ yet.
 - name: PGUSER
   valueFrom:
     secretKeyRef:
-      name: {{ $s.admin.existingSecret }}
-      key: {{ $s.admin.usernameKey }}
+      name: {{ $s.admin.existingSecret | quote }}
+      key: {{ $s.admin.usernameKey | quote }}
 - name: PGPASSWORD
   valueFrom:
     secretKeyRef:
-      name: {{ $s.admin.existingSecret }}
-      key: {{ $s.admin.passwordKey }}
+      name: {{ $s.admin.existingSecret | quote }}
+      key: {{ $s.admin.passwordKey | quote }}
 {{- range $r := include "repo-guardian.externalSetupRoles" . | fromJsonArray }}
 {{- if $r.login }}
 - name: {{ $r.env }}_USERNAME
   valueFrom:
     secretKeyRef:
-      name: {{ $r.secret }}
-      key: {{ $r.usernameKey }}
+      name: {{ $r.secret | quote }}
+      key: {{ $r.usernameKey | quote }}
 - name: {{ $r.env }}_PASSWORD
   valueFrom:
     secretKeyRef:
-      name: {{ $r.secret }}
-      key: {{ $r.passwordKey }}
+      name: {{ $r.secret | quote }}
+      key: {{ $r.passwordKey | quote }}
 {{- end }}
 {{- end }}
 {{- end }}
@@ -1271,11 +1285,17 @@ interpolated into SQL text or a shell string.
 {{/*
 The external setup Job's shell script, in three steps:
   1. Refuse a role Secret whose username is not the role the chart will
-     create, before any connection is made (IMPL-0038 OQ5). The Secret
-     also feeds the role's DSN, so a mismatch would otherwise set a
-     password on one role while the workload logs in as another.
-  2. Wait for the instance to accept connections, inside the Job's
-     deadline (validateExternalSetup keeps waitSeconds below it).
+     create, and an admin that is one of those roles, before any
+     connection is made (IMPL-0038 OQ5). The Secret also feeds the role's
+     DSN, so a mismatch would otherwise set a password on one role while
+     the workload logs in as another. The message names the Secret's key
+     and never the value it held: a `usernameKey` pointed at the password
+     by mistake must not put the password in the pod's log.
+  2. Wait for the instance to accept connections, by the clock: a
+     security group that drops packets makes each probe block for its
+     timeout, so counting attempts would outlive the Job's deadline and
+     the pod would be killed without saying why. validateExternalSetup
+     keeps waitSeconds below the deadline.
   3. Run the SQL through one psql. VERBOSITY=terse keeps a failing
      statement's text, which can hold a password, out of the pod's log.
 No `set -x`, and nothing echoes a password. A sibling of pgWaitScript
@@ -1283,23 +1303,27 @@ rather than a parameter on it: the baked Jobs' render stays untouched.
 */}}
 {{- define "repo-guardian.externalSetupScript" -}}
 {{- $s := .Values.store.postgres.external.setup -}}
-{{- $attempts := max 1 (div (int $s.waitSeconds) 4) -}}
 set -eu
 check_username() {
-  if [ "$2" != "$1" ]; then
-    echo "role $1: its Secret's username is \"$2\", but the chart creates \"$1\"" >&2
+  if [ "$3" != "$1" ]; then
+    echo "role $1: key \"$2\" of its Secret does not hold \"$1\", the role the chart creates" >&2
+    exit 1
+  fi
+  if [ "$PGUSER" = "$1" ]; then
+    echo "role $1 is the admin the Job connects as: give the role another name" >&2
     exit 1
   fi
 }
 {{- range $r := include "repo-guardian.externalSetupRoles" . | fromJsonArray }}
 {{- if $r.login }}
-check_username {{ $r.name }} "${{ $r.env }}_USERNAME"
+check_username {{ $r.name }} {{ $r.usernameKey | squote }} "${{ $r.env }}_USERNAME"
 {{- end }}
 {{- end }}
+deadline=$(($(date +%s) + {{ int $s.waitSeconds }}))
 i=0
-until pg_isready -q; do
+until pg_isready -q -t 5; do
   i=$((i + 1))
-  if [ "$i" -ge {{ $attempts }} ]; then
+  if [ "$(date +%s)" -ge "$deadline" ]; then
     echo "postgres not accepting connections after {{ int $s.waitSeconds }}s" >&2
     exit 1
   fi
@@ -1402,7 +1426,9 @@ sync, not run again. helm mode: a hook Helm deletes and recreates, so a
 fixed name.
 */}}
 {{- define "repo-guardian.externalSetupName" -}}
-{{- $base := printf "%s-db-setup" (include "repo-guardian.fullname" .) -}}
+{{- /* The Job controller copies the name into the pod's job-name label,
+whose value is capped at 63 characters: 45 + "-db-setup" + "-" + 8. */ -}}
+{{- $base := printf "%s-db-setup" (include "repo-guardian.fullname" . | trunc 45 | trimSuffix "-") -}}
 {{- if eq .Values.store.postgres.external.setup.mode "argocd" -}}
 {{- printf "%s-%s" $base (include "repo-guardian.externalSetupHash" .) -}}
 {{- else -}}

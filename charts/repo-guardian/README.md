@@ -813,7 +813,7 @@ The rule engine and the single-App worker are gone (IMPL-0029).
 | store.postgres.external.setup.remediator.usernameKey | string | `"username"` | Key holding the username; must be `rg_remediator`. |
 | store.postgres.external.setup.resources | object | `{"limits":{"cpu":"500m","memory":"128Mi"},"requests":{"cpu":"50m","memory":"64Mi"}}` | Resources for the setup container. |
 | store.postgres.external.setup.revision | string | `""` | Free-form value folded into the Job name's hash. Change it to re-run the Job with nothing else changed, e.g. after rotating a password in a role's Secret. |
-| store.postgres.external.setup.sslmode | string | `"require"` | libpq sslmode for the Job's connection. RDS with rds.force_ssl=1 needs at least `require`. |
+| store.postgres.external.setup.sslmode | string | `"require"` | libpq sslmode for the Job's connection: `require` (encrypted; what RDS with rds.force_ssl=1 accepts) or `disable` (a database with no TLS). The Job mounts no CA bundle, so the verify modes are not offered. |
 | store.postgres.external.setup.waitSeconds | int | `240` | How long the Job waits for the instance to accept connections, in seconds. Must be less than `activeDeadlineSeconds`. |
 | store.postgres.mode | string | `"baked"` | Source of the Postgres deployment. One of: "baked"    — chart renders a single-pod Postgres Deployment; "cnpg"     — chart renders a CloudNativePG `Cluster` CR; "external" — operator provides DSN via existingSecret. |
 | templating | object | `{"vars":{}}` | Environment for the policy templates' `env "VAR"` helper, set on every role that loads the policy. Values are NOT secrets: use `extraEnv` with valueFrom for secret material. The chart rejects keys that collide with chart-managed env vars. |

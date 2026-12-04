@@ -165,7 +165,16 @@ SQL text or a shell string, and nothing prints it.
 Before it connects, the Job compares each Secret's `username` with the
 role the chart is about to create and stops when they differ. That
 Secret also feeds the role's DSN, so a mismatch would otherwise set a
-password on one role while the pods log in as another.
+password on one role while the pods log in as another. The message
+names the role and the Secret's key, not the value it found. It also
+stops when the admin's own username is one of those roles.
+
+The chart refuses to render a setup Job whose `host` is an RDS Proxy
+endpoint, whose `database` is the admin database or a template, or
+whose owner or read-only name is one Postgres or RDS reserves (`pg_*`,
+`postgres`, `rds_superuser`, `public` and the like). A key it does not
+know under `setup` fails too, so a mistyped `revision` cannot be
+silently ignored.
 
 Which roles the Job manages:
 
@@ -200,6 +209,31 @@ A role with no Secret is created `NOLOGIN` and then left alone.
 
 Deleting the finished Job by hand is harmless in either mode; at worst
 it runs again and changes nothing.
+
+A chart upgrade that changes the Job itself (its SQL, or the Postgres
+image it defaults to) renames it, so it runs once more on that sync and
+sets every password to its Secret's current value. Set `setup.image` to
+pin the image yourself.
+
+#### When the Job fails
+
+In `argocd` mode a failed Job stays failed. Its name changes only with
+its content, so after you fix the cause (a Secret that had not synced
+yet, a security group, a wrong host) the next sync renders the same
+name, finds the same failed Job, and stops at wave 1 again: the migrate
+Job and the workloads never start. To run it again, do one of:
+
+- delete the Job (`kubectl delete job -l
+  app.kubernetes.io/component=postgres-setup`) and sync; or
+- change `setup.revision` and sync.
+
+The usual first-install cause is ordering: the Job's pod cannot start
+until every Secret it names exists, and it gives up after
+`activeDeadlineSeconds`. Sync the `ExternalSecret` resources in an
+earlier wave or a separate application.
+
+In `helm` mode a failed hook fails the release, and the next
+`helm upgrade` runs it again.
 
 #### Rotating a password
 
@@ -237,20 +271,29 @@ the Job, or the Job puts the old password back.
   the database exists and the Job re-owns it to the owner; without it,
   the Job creates it. Either way the Job first connects to
   `adminDatabase` (`postgres`), which every instance has.
-- **TLS.** `sslmode` defaults to `require`, which an instance with
-  `rds.force_ssl=1` accepts: the connection is encrypted, and the
-  server's certificate is not verified. `verify-ca` and `verify-full`
-  need the RDS CA bundle, which the Job does not mount and the stock
-  image does not carry.
+- **TLS.** `sslmode` is `require` (the default) or `disable`. With
+  `require` the connection is encrypted, which an instance with
+  `rds.force_ssl=1` insists on, and the server's certificate is not
+  verified: the admin password and the passwords the Job sets are safe
+  from a passive listener, not from something that can impersonate the
+  endpoint inside your VPC. The chart refuses `verify-ca` and
+  `verify-full` because the Job mounts no CA bundle, and `allow` and
+  `prefer` because they fall back to cleartext. `disable` exists for
+  databases with no TLS at all; do not use it on RDS.
 - **The image** is `store.postgres.baked.image` (the official
   `postgres` image, for `psql` and `pg_isready`) unless
   `setup.image` is set. Mirror it to ECR like the others.
 - **Statement logging.** `ALTER ROLE ... PASSWORD` reaches the server
-  as a statement. Leave `log_statement` at `none` (the default) in this
-  instance's parameter group, or the passwords land in the Postgres log
-  and from there in CloudWatch. `log_min_duration_statement` and
-  `pgaudit` can log statement text too; check both before enabling
-  them. Postgres itself redacts nothing here.
+  as a statement with the password in it. Leave `log_statement` at
+  `none` (the default) in this instance's parameter group, or the
+  passwords land in the Postgres log and from there in CloudWatch.
+  `log_min_duration_statement` and `pgaudit` can log statement text
+  too; check both before enabling them. One case applies even with
+  every default: a statement that **fails** is logged with its text
+  (`log_min_error_statement` defaults to `error`). So if an
+  `ALTER ROLE ... PASSWORD` is refused, that role's password is in the
+  server log; rotate it once the cause is fixed. Postgres itself
+  redacts nothing here.
 - **Network.** The Job connects from a pod on the EKS nodes straight to
   the instance on 5432, so the database's security group must admit the
   nodes (or pods, with security groups for pods), not only the proxy.

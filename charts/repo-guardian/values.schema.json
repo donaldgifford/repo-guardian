@@ -107,14 +107,11 @@
                       "description": "Rendered into SQL as an identifier."
                     },
                     "sslmode": {
+                      "description": "require encrypts the connection. disable is for a database with no TLS. verify-ca and verify-full are not offered: the Job mounts no CA bundle.",
                       "type": "string",
                       "enum": [
                         "disable",
-                        "allow",
-                        "prefer",
-                        "require",
-                        "verify-ca",
-                        "verify-full"
+                        "require"
                       ]
                     },
                     "image": {
@@ -128,13 +125,16 @@
                         },
                         "usernameKey": {
                           "type": "string",
-                          "minLength": 1
+                          "minLength": 1,
+                          "pattern": "^[-._a-zA-Z0-9]+$"
                         },
                         "passwordKey": {
                           "type": "string",
-                          "minLength": 1
+                          "minLength": 1,
+                          "pattern": "^[-._a-zA-Z0-9]+$"
                         }
-                      }
+                      },
+                      "additionalProperties": false
                     },
                     "owner": {
                       "type": "object",
@@ -149,13 +149,16 @@
                         },
                         "usernameKey": {
                           "type": "string",
-                          "minLength": 1
+                          "minLength": 1,
+                          "pattern": "^[-._a-zA-Z0-9]+$"
                         },
                         "passwordKey": {
                           "type": "string",
-                          "minLength": 1
+                          "minLength": 1,
+                          "pattern": "^[-._a-zA-Z0-9]+$"
                         }
-                      }
+                      },
+                      "additionalProperties": false
                     },
                     "evaluator": {
                       "type": "object",
@@ -165,13 +168,16 @@
                         },
                         "usernameKey": {
                           "type": "string",
-                          "minLength": 1
+                          "minLength": 1,
+                          "pattern": "^[-._a-zA-Z0-9]+$"
                         },
                         "passwordKey": {
                           "type": "string",
-                          "minLength": 1
+                          "minLength": 1,
+                          "pattern": "^[-._a-zA-Z0-9]+$"
                         }
-                      }
+                      },
+                      "additionalProperties": false
                     },
                     "remediator": {
                       "type": "object",
@@ -181,13 +187,16 @@
                         },
                         "usernameKey": {
                           "type": "string",
-                          "minLength": 1
+                          "minLength": 1,
+                          "pattern": "^[-._a-zA-Z0-9]+$"
                         },
                         "passwordKey": {
                           "type": "string",
-                          "minLength": 1
+                          "minLength": 1,
+                          "pattern": "^[-._a-zA-Z0-9]+$"
                         }
-                      }
+                      },
+                      "additionalProperties": false
                     },
                     "all": {
                       "type": "object",
@@ -197,13 +206,16 @@
                         },
                         "usernameKey": {
                           "type": "string",
-                          "minLength": 1
+                          "minLength": 1,
+                          "pattern": "^[-._a-zA-Z0-9]+$"
                         },
                         "passwordKey": {
                           "type": "string",
-                          "minLength": 1
+                          "minLength": 1,
+                          "pattern": "^[-._a-zA-Z0-9]+$"
                         }
-                      }
+                      },
+                      "additionalProperties": false
                     },
                     "readOnly": {
                       "type": "object",
@@ -218,13 +230,16 @@
                         },
                         "usernameKey": {
                           "type": "string",
-                          "minLength": 1
+                          "minLength": 1,
+                          "pattern": "^[-._a-zA-Z0-9]+$"
                         },
                         "passwordKey": {
                           "type": "string",
-                          "minLength": 1
+                          "minLength": 1,
+                          "pattern": "^[-._a-zA-Z0-9]+$"
                         }
-                      }
+                      },
+                      "additionalProperties": false
                     },
                     "backoffLimit": {
                       "type": "integer",
@@ -241,7 +256,8 @@
                     "resources": {
                       "type": "object"
                     }
-                  }
+                  },
+                  "additionalProperties": false
                 }
               }
             }

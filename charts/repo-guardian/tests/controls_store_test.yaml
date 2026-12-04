@@ -3,6 +3,7 @@ templates:
   - templates/deployment.yaml
   - templates/store-postgres.yaml
   - templates/store-postgres-roles.yaml
+  - templates/store-postgres-setup.yaml
   - templates/store-cnpg-cluster.yaml
   - templates/migrate-job.yaml
 release:
@@ -112,6 +113,66 @@ tests:
     asserts:
       - hasDocuments:
           count: 0
+
+  - it: external renders no setup Job unless it is asked for
+    template: templates/store-postgres-setup.yaml
+    set:
+      store.postgres: {mode: external, existingSecret: dsn}
+      store.controls.evaluator.existingSecret: ev
+      store.controls.remediator.existingSecret: rm
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  # The baked roles SQL and the external setup Job's share one helper
+  # (repo-guardian.rolesSQL, IMPL-0038 1.4). This pins the baked script
+  # byte for byte so a change made for the external Job cannot reach a
+  # baked install: there the SQL runs as a superuser and names
+  # NOSUPERUSER, which the external Job must not.
+  - it: pins the baked controls-roles script
+    template: templates/store-postgres-roles.yaml
+    documentIndex: 5
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].args[0]
+          value: |
+            set -eu
+            i=0
+            until pg_isready -q; do
+              i=$((i + 1))
+              if [ "$i" -ge 60 ]; then
+                echo "postgres not accepting connections after 240s" >&2
+                exit 1
+              fi
+              echo "waiting for postgres (attempt $i)"
+              sleep 4
+            done
+            psql -v ON_ERROR_STOP=1 -v rg_owner_pw="$RG_OWNER_PASSWORD" -v rg_evaluator_pw="$RG_EVALUATOR_PASSWORD" -v rg_remediator_pw="$RG_REMEDIATOR_PASSWORD" -v rg_all_pw="$RG_ALL_PASSWORD" <<'SQL'
+
+            SELECT NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rg_owner') AS missing \gset
+            \if :missing
+              CREATE ROLE rg_owner;
+            \endif
+            ALTER ROLE rg_owner WITH LOGIN NOSUPERUSER NOCREATEROLE PASSWORD :'rg_owner_pw';
+            SELECT NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rg_evaluator') AS missing \gset
+            \if :missing
+              CREATE ROLE rg_evaluator;
+            \endif
+            ALTER ROLE rg_evaluator WITH LOGIN NOSUPERUSER PASSWORD :'rg_evaluator_pw';
+            SELECT NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rg_remediator') AS missing \gset
+            \if :missing
+              CREATE ROLE rg_remediator;
+            \endif
+            ALTER ROLE rg_remediator WITH LOGIN NOSUPERUSER PASSWORD :'rg_remediator_pw';
+            SELECT NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'rg_all') AS missing \gset
+            \if :missing
+              CREATE ROLE rg_all;
+            \endif
+            ALTER ROLE rg_all WITH LOGIN NOSUPERUSER PASSWORD :'rg_all_pw';
+            GRANT rg_evaluator, rg_remediator TO rg_all;
+            GRANT ALL ON SCHEMA public TO rg_owner;
+            GRANT USAGE ON SCHEMA public TO rg_evaluator, rg_remediator;
+            SQL
 
   - it: mounts only the evaluator's DSN into the evaluator
     template: templates/deployment.yaml

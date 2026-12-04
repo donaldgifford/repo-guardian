@@ -581,54 +581,54 @@ content hash in the name, no TTL, a hardened pod.
 <!--docz:tasks:start-->
 #### Tasks
 
-- [ ] 4.1 New suite `tests/external_setup_test.yaml`. Off by default:
+- [x] 4.1 New suite `tests/external_setup_test.yaml`. Off by default:
   the template renders no document with default values, with baked,
   with cnpg, and with external without `setup.enabled`.
-- [ ] 4.2 On, `argocd` mode: `isKind: Job`; name matches
+- [x] 4.2 On, `argocd` mode: `isKind: Job`; name matches
   `^rg-repo-guardian-db-setup-[0-9a-f]{8}$`; wave `"1"`;
   `notExists` on `argocd.argoproj.io/hook`, `helm.sh/hook` and
   `spec.ttlSecondsAfterFinished`.
-- [ ] 4.3 On, `helm` mode: fixed name, the three Helm hook
+- [x] 4.3 On, `helm` mode: fixed name, the three Helm hook
   annotations, the Argo Sync hook in wave 1, no TTL.
-- [ ] 4.4 Secrets wiring, asserted by env **name** and by
+- [x] 4.4 Secrets wiring, asserted by env **name** and by
   `secretKeyRef` name and key (the `secret_scoping_test.yaml` lesson:
   a `valueFrom`-only match passes vacuously): PGUSER and PGPASSWORD
   from the admin Secret's keys; one password env and one username env per
   configured role from that role's Secret and keys, with the expected
   name beside it as a literal; no env for a role with no Secret.
-- [ ] 4.5 Connection env: PGHOST, PGPORT, PGDATABASE (the admin
+- [x] 4.5 Connection env: PGHOST, PGPORT, PGDATABASE (the admin
   database), PGSSLMODE default `require` and overridden.
-- [ ] 4.6 Pod security: every field from 3.4 and 3.5, the `/tmp`
+- [x] 4.6 Pod security: every field from 3.4 and 3.5, the `/tmp`
   `emptyDir`, `automountServiceAccountToken: false`, `backoffLimit`,
   `activeDeadlineSeconds`.
-- [ ] 4.7 Script content (`matchRegex` on `args[0]`): the `pg_isready`
+- [x] 4.7 Script content (`matchRegex` on `args[0]`): the `pg_isready`
   wait; `\gexec`; the owner and read-only names from values; `rg_all`
   present for `topology: all` and absent for `split`; no `:'..._pw'`
   for a role without a Secret; the image defaults to
   `store.postgres.baked.image` and honours `setup.image`.
-- [ ] 4.8 The name changes when, and only when, it should. Pin the
+- [x] 4.8 The name changes when, and only when, it should. Pin the
   rendered name for a base values set as a literal, then assert: it is
   unchanged when an unrelated value changes (`evaluator.replicas`,
   `image.tag`, `resources` elsewhere); it differs when `revision`
   changes; it differs when a SQL-affecting value changes
   (`owner.role`, `database`, `topology`); and it differs when a
   connection input changes (`host`, `image`, a Secret name).
-- [ ] 4.9 One negative case per guard in 1.3 (`failedTemplate` with
+- [x] 4.9 One negative case per guard in 1.3 (`failedTemplate` with
   `errorPattern`), and a positive case beside each.
-- [ ] 4.10 Extend `tests/argo_sync_test.yaml`: the external setup Job
+- [x] 4.10 Extend `tests/argo_sync_test.yaml`: the external setup Job
   sits in wave 1 as a plain resource, before migrate's wave 2; the
   baked roles Job does not render on external.
-- [ ] 4.11 Extend `tests/controls_store_test.yaml`: "external
+- [x] 4.11 Extend `tests/controls_store_test.yaml`: "external
   provisions nothing in the chart" still holds with the setup off,
   and baked's `controlsRolesSQL` output is pinned so the 1.4 refactor
   cannot drift.
-- [ ] 4.12 No-diff proof against `v2.1.0`: render the chart from the
+- [x] 4.12 No-diff proof against `v2.1.0`: render the chart from the
   `v2.1.0` tag and from the branch for (i) external + controls values
   and (ii) baked with `baked.existingSecret` (the default baked render
   generates random passwords and cannot be diffed), filter the
   `helm.sh/chart` label, and `diff`. Record the commands and the empty
   result in the pull request.
-- [ ] 4.13 `make helm-test`, `make helm-ct-lint`, and
+- [x] 4.13 `make helm-test`, `make helm-ct-lint`, and
   `make lint-alerts` pass. `ci/ci-values.yaml` stays as it is (the
   setup is off, there is no external Postgres in kind).
 

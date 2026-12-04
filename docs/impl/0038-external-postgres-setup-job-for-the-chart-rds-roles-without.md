@@ -405,7 +405,7 @@ superuser except creating that admin.
 <!--docz:tasks:start-->
 #### Tasks
 
-- [ ] 2.1 Add `pgtest.StartAsRDSAdmin(tb)`: start the container, then
+- [x] 2.1 Add `pgtest.StartAsRDSAdmin(tb)`: start the container, then
   as the superuser create `rds_admin LOGIN NOSUPERUSER CREATEROLE
   CREATEDB` with a password containing shell- and SQL-hostile
   characters (`'`, `"`, `$`, `\`, backtick, space, `%`, `;`), and

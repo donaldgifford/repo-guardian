@@ -361,14 +361,14 @@ store:
   following `controlsPasswordEnv`/`Vars`. As built, the expected name
   is a literal argument in the script (1.7), not a `<ROLE>_EXPECTED`
   env var: one less thing to wire.
-- [ ] 1.7 Write `repo-guardian.externalSetupScript`: `set -eu`; the
+- [x] 1.7 Write `repo-guardian.externalSetupScript`: `set -eu`; the
   username check (OQ5): for each role with a Secret, compare
-  `<ROLE>_USERNAME` with `<ROLE>_EXPECTED` and exit non-zero naming
-  the role and both names, before any connection is made; the
-  `pg_isready` wait sized from `waitSeconds`; then one `psql
-  --no-psqlrc -v ON_ERROR_STOP=1 -v VERBOSITY=terse <vars> <<'SQL'`.
-  Generalise `pgWaitScript` to take the attempt count only if the
-  baked render stays identical; otherwise write a sibling.
+  `<ROLE>_USERNAME` with the role's name (a literal in the script) and
+  exit non-zero naming the role and both names, before any connection
+  is made; the `pg_isready` wait sized from `waitSeconds`; then one
+  `psql --no-psqlrc -v ON_ERROR_STOP=1 -v VERBOSITY=terse <vars>
+  <<'SQL'`. As built, the wait is a sibling of `pgWaitScript`, not a
+  parameter on it, so the baked render is untouched.
 - [ ] 1.8 Add `templates/store-postgres-setup.yaml` with a minimal Job
   (fixed name, the image, the script, the env, `namespace: {{
   .Release.Namespace }}`), gated on `externalSetupEnabled`.

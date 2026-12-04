@@ -1257,3 +1257,46 @@ interpolated into SQL text or a shell string.
 {{- end -}}
 {{- join " " $flags -}}
 {{- end }}
+
+{{/*
+The external setup Job's shell script, in three steps:
+  1. Refuse a role Secret whose username is not the role the chart will
+     create, before any connection is made (IMPL-0038 OQ5). The Secret
+     also feeds the role's DSN, so a mismatch would otherwise set a
+     password on one role while the workload logs in as another.
+  2. Wait for the instance to accept connections, inside the Job's
+     deadline (validateExternalSetup keeps waitSeconds below it).
+  3. Run the SQL through one psql. VERBOSITY=terse keeps a failing
+     statement's text, which can hold a password, out of the pod's log.
+No `set -x`, and nothing echoes a password. A sibling of pgWaitScript
+rather than a parameter on it: the baked Jobs' render stays untouched.
+*/}}
+{{- define "repo-guardian.externalSetupScript" -}}
+{{- $s := .Values.store.postgres.external.setup -}}
+{{- $attempts := max 1 (div (int $s.waitSeconds) 4) -}}
+set -eu
+check_username() {
+  if [ "$2" != "$1" ]; then
+    echo "role $1: its Secret's username is \"$2\", but the chart creates \"$1\"" >&2
+    exit 1
+  fi
+}
+{{- range $r := include "repo-guardian.externalSetupRoles" . | fromJsonArray }}
+{{- if $r.login }}
+check_username {{ $r.name }} "${{ $r.env }}_USERNAME"
+{{- end }}
+{{- end }}
+i=0
+until pg_isready -q; do
+  i=$((i + 1))
+  if [ "$i" -ge {{ $attempts }} ]; then
+    echo "postgres not accepting connections after {{ int $s.waitSeconds }}s" >&2
+    exit 1
+  fi
+  echo "waiting for postgres (attempt $i)"
+  sleep 4
+done
+psql --no-psqlrc -v ON_ERROR_STOP=1 -v VERBOSITY=terse {{ include "repo-guardian.externalSetupPasswordVars" . }} <<'SQL'
+{{- include "repo-guardian.externalSetupSQL" . }}
+SQL
+{{- end }}

@@ -847,19 +847,43 @@ psql -v flags binding each role's password to :'<role>_pw'.
 {{- end }}
 
 {{/*
+Create-if-missing plus attributes for a list of roles, each a dict of
+name, attrs and login. Shared by the baked Jobs and the external setup
+Job (IMPL-0038). A login role's password is reset from the psql variable
+<name>_pw on every run, which is what makes rotation work; a role without
+login is created NOLOGIN (CREATE ROLE's default) and its password and
+login attribute are left alone.
+
+psql meta-commands, not a DO block: psql does not expand :'var' inside a
+dollar-quoted body, so a DO block could not take the password as a
+variable, and there is no CREATE ROLE IF NOT EXISTS.
+*/}}
+{{- define "repo-guardian.rolesSQL" -}}
+{{- range $r := . }}
+SELECT NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{{ $r.name }}') AS missing \gset
+\if :missing
+  CREATE ROLE {{ $r.name }};
+\endif
+{{- if $r.login }}
+ALTER ROLE {{ $r.name }} WITH LOGIN {{ $r.attrs }} PASSWORD :'{{ $r.name }}_pw';
+{{- else }}
+ALTER ROLE {{ $r.name }} WITH {{ $r.attrs }};
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{/*
 Creates each missing controls role, resets its password and re-runs the
 grants. Idempotent: the init script and the hook Job share it, and
 pgtest.ControlsRoles creates the same roles.
 */}}
 {{- define "repo-guardian.controlsRolesSQL" -}}
 {{- $attrs := dict "rg_owner" "NOSUPERUSER NOCREATEROLE" "rg_evaluator" "NOSUPERUSER" "rg_remediator" "NOSUPERUSER" "rg_all" "NOSUPERUSER" -}}
-{{- range $role := include "repo-guardian.controlsDBRoles" . | splitList " " }}
-SELECT NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '{{ $role }}') AS missing \gset
-\if :missing
-  CREATE ROLE {{ $role }};
-\endif
-ALTER ROLE {{ $role }} WITH LOGIN {{ index $attrs $role }} PASSWORD :'{{ $role }}_pw';
-{{- end }}
+{{- $roles := list -}}
+{{- range $role := include "repo-guardian.controlsDBRoles" . | splitList " " -}}
+{{- $roles = append $roles (dict "name" $role "attrs" (index $attrs $role) "login" true) -}}
+{{- end -}}
+{{- include "repo-guardian.rolesSQL" $roles }}
 GRANT rg_evaluator, rg_remediator TO rg_all;
 {{- if eq .Values.store.postgres.mode "baked" }}
 GRANT ALL ON SCHEMA public TO rg_owner;

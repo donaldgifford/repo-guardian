@@ -323,7 +323,7 @@ store:
   names collide; `waitSeconds >= activeDeadlineSeconds`. Each message
   names the value and links
   `docs/operations/aws.md#database-setup-job`.
-- [ ] 1.4 Extract the create-if-missing + `ALTER ROLE ... PASSWORD`
+- [x] 1.4 Extract the create-if-missing + `ALTER ROLE ... PASSWORD`
   block from `controlsRolesSQL` into a helper taking a list of
   `{name, attrs, login}`; make `controlsRolesSQL` call it with today's
   list. Diff the baked render before and after: identical.

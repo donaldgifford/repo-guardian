@@ -311,7 +311,7 @@ store:
   identifier pattern `^[a-z_][a-z0-9_]{0,62}$` on `owner.role`,
   `readOnly.role`, `database` and `adminDatabase` (they are rendered
   into SQL as identifiers).
-- [ ] 1.3 Add `repo-guardian.externalSetupEnabled` and
+- [x] 1.3 Add `repo-guardian.externalSetupEnabled` and
   `repo-guardian.validateExternalSetup` to `_helpers.tpl`, included
   from the new template and from `deployment.yaml` beside the other
   guards. It fails the render when: `enabled` with `store.postgres.mode`

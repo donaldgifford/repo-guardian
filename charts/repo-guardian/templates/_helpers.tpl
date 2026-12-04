@@ -1028,3 +1028,66 @@ until pg_isready -q; do
   sleep 4
 done
 {{- end }}
+
+{{/*
+===========================================================================
+External Postgres setup Job (IMPL-0038). On store.postgres.mode=external
+the chart runs no database, so nothing above provisions the controls
+roles. This opt-in Job connects as the instance's admin (on RDS the
+master user: rds_superuser with CREATEROLE and CREATEDB, not a superuser)
+and creates or updates them. Baked and CNPG never render it.
+===========================================================================
+*/}}
+
+{{/* Whether the external setup Job renders. */}}
+{{- define "repo-guardian.externalSetupEnabled" -}}
+{{- if .Values.store.postgres.external.setup.enabled }}true{{ end -}}
+{{- end }}
+
+{{/*
+Render-time guards for the external setup Job. Renders empty on success.
+Every message names the value and the page that documents the Job.
+*/}}
+{{- define "repo-guardian.validateExternalSetup" -}}
+{{- $s := .Values.store.postgres.external.setup -}}
+{{- if $s.enabled -}}
+{{- $doc := "See docs/operations/aws.md#database-setup-job" -}}
+{{- if ne .Values.store.postgres.mode "external" -}}
+{{- fail (printf "store.postgres.external.setup.enabled needs store.postgres.mode=external (got %s): baked and cnpg provision the controls roles themselves. %s" .Values.store.postgres.mode $doc) -}}
+{{- end -}}
+{{- if not .Values.store.controls.enabled -}}
+{{- fail (printf "store.postgres.external.setup.enabled needs store.controls.enabled: without it every worker connects as the owner and the roles the Job creates are unused. %s" $doc) -}}
+{{- end -}}
+{{- if not (has $s.mode (list "argocd" "helm")) -}}
+{{- fail (printf "store.postgres.external.setup.mode is required and has no default: set \"argocd\" (a plain resource in sync wave 1 that runs once per change) or \"helm\" (a pre-install,pre-upgrade hook). %s" $doc) -}}
+{{- end -}}
+{{- if not $s.host -}}
+{{- fail (printf "store.postgres.external.setup.host is required: the database instance's endpoint, never RDS Proxy. %s" $doc) -}}
+{{- end -}}
+{{- $needs := list "admin" "owner" -}}
+{{- if eq .Values.topology "all" -}}
+{{- if or .Values.github.eval.appId .Values.github.remediate.appId }}{{ $needs = append $needs "all" }}{{ end -}}
+{{- else -}}
+{{- if .Values.github.eval.appId }}{{ $needs = append $needs "evaluator" }}{{ end -}}
+{{- if .Values.github.remediate.appId }}{{ $needs = append $needs "remediator" }}{{ end -}}
+{{- if .Values.api.enabled }}{{ $needs = append $needs "readOnly" }}{{ end -}}
+{{- end -}}
+{{- range $k := $needs -}}
+{{- if not (index $s $k).existingSecret -}}
+{{- fail (printf "store.postgres.external.setup.%s.existingSecret is required: a Secret with the role's username and password. %s" $k $doc) -}}
+{{- end -}}
+{{- end -}}
+{{- range $k := list "owner" "readOnly" -}}
+{{- if eq (index $s $k).role "repoguardian_ro" -}}
+{{- fail (printf "store.postgres.external.setup.%s.role must not be repoguardian_ro: the migrations grant to a role of that name when it exists. %s" $k $doc) -}}
+{{- end -}}
+{{- end -}}
+{{- $names := list $s.owner.role $s.readOnly.role "rg_evaluator" "rg_remediator" "rg_all" -}}
+{{- if ne (len $names) (len (uniq $names)) -}}
+{{- fail (printf "store.postgres.external.setup.owner.role (%s) and readOnly.role (%s) must differ from each other and from rg_evaluator, rg_remediator and rg_all. %s" $s.owner.role $s.readOnly.role $doc) -}}
+{{- end -}}
+{{- if ge (int $s.waitSeconds) (int $s.activeDeadlineSeconds) -}}
+{{- fail (printf "store.postgres.external.setup.waitSeconds (%d) must be less than store.postgres.external.setup.activeDeadlineSeconds (%d). %s" (int $s.waitSeconds) (int $s.activeDeadlineSeconds) $doc) -}}
+{{- end -}}
+{{- end -}}
+{{- end }}

@@ -306,7 +306,7 @@ store:
 - [x] 1.1 Add the `store.postgres.external.setup` block to
   `values.yaml` with helm-docs comments on every key, including the
   "instance endpoint, never RDS Proxy" note on `host`.
-- [ ] 1.2 Add the block to `values.schema.json`: types, `mode` enum
+- [x] 1.2 Add the block to `values.schema.json`: types, `mode` enum
   (`""`, `argocd`, `helm`), `sslmode` enum, integer bounds, and the
   identifier pattern `^[a-z_][a-z0-9_]{0,62}$` on `owner.role`,
   `readOnly.role`, `database` and `adminDatabase` (they are rendered

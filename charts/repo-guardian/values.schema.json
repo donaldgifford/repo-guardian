@@ -66,6 +66,184 @@
             "maxConns": {
               "const": "REMOVED in the controls switch-over — see docs/operations/v2-migration.md#controls-chart-values",
               "description": "REMOVED in the controls switch-over (IMPL-0029): use evaluator.dbPoolSize and remediator.dbPoolSize. See docs/operations/v2-migration.md#controls-chart-values."
+            },
+            "external": {
+              "type": "object",
+              "properties": {
+                "setup": {
+                  "type": "object",
+                  "properties": {
+                    "enabled": {
+                      "type": "boolean"
+                    },
+                    "mode": {
+                      "description": "How the setup Job is delivered. Required when enabled.",
+                      "type": "string",
+                      "enum": [
+                        "",
+                        "argocd",
+                        "helm"
+                      ]
+                    },
+                    "revision": {
+                      "type": "string"
+                    },
+                    "host": {
+                      "type": "string"
+                    },
+                    "port": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 65535
+                    },
+                    "database": {
+                      "type": "string",
+                      "pattern": "^[a-z_][a-z0-9_]{0,62}$",
+                      "description": "Rendered into SQL as an identifier."
+                    },
+                    "adminDatabase": {
+                      "type": "string",
+                      "pattern": "^[a-z_][a-z0-9_]{0,62}$",
+                      "description": "Rendered into SQL as an identifier."
+                    },
+                    "sslmode": {
+                      "type": "string",
+                      "enum": [
+                        "disable",
+                        "allow",
+                        "prefer",
+                        "require",
+                        "verify-ca",
+                        "verify-full"
+                      ]
+                    },
+                    "image": {
+                      "type": "string"
+                    },
+                    "admin": {
+                      "type": "object",
+                      "properties": {
+                        "existingSecret": {
+                          "type": "string"
+                        },
+                        "usernameKey": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "passwordKey": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    },
+                    "owner": {
+                      "type": "object",
+                      "properties": {
+                        "role": {
+                          "type": "string",
+                          "pattern": "^[a-z_][a-z0-9_]{0,62}$",
+                          "description": "Rendered into SQL as an identifier."
+                        },
+                        "existingSecret": {
+                          "type": "string"
+                        },
+                        "usernameKey": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "passwordKey": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    },
+                    "evaluator": {
+                      "type": "object",
+                      "properties": {
+                        "existingSecret": {
+                          "type": "string"
+                        },
+                        "usernameKey": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "passwordKey": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    },
+                    "remediator": {
+                      "type": "object",
+                      "properties": {
+                        "existingSecret": {
+                          "type": "string"
+                        },
+                        "usernameKey": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "passwordKey": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    },
+                    "all": {
+                      "type": "object",
+                      "properties": {
+                        "existingSecret": {
+                          "type": "string"
+                        },
+                        "usernameKey": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "passwordKey": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    },
+                    "readOnly": {
+                      "type": "object",
+                      "properties": {
+                        "role": {
+                          "type": "string",
+                          "pattern": "^[a-z_][a-z0-9_]{0,62}$",
+                          "description": "Rendered into SQL as an identifier."
+                        },
+                        "existingSecret": {
+                          "type": "string"
+                        },
+                        "usernameKey": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "passwordKey": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      }
+                    },
+                    "backoffLimit": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "activeDeadlineSeconds": {
+                      "type": "integer",
+                      "minimum": 1
+                    },
+                    "waitSeconds": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "resources": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
             }
           }
         },

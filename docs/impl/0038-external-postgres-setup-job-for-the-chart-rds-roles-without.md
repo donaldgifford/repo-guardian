@@ -372,7 +372,7 @@ store:
 - [x] 1.8 Add `templates/store-postgres-setup.yaml` with a minimal Job
   (fixed name, the image, the script, the env, `namespace: {{
   .Release.Namespace }}`), gated on `externalSetupEnabled`.
-- [ ] 1.9 `make helm-lint` and `make helm-unittest` pass with no
+- [x] 1.9 `make helm-lint` and `make helm-unittest` pass with no
   existing suite changed.
 
 <!--docz:tasks:end-->

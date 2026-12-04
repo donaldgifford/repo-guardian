@@ -353,12 +353,14 @@ store:
   `SET ROLE <owner>` (the admin cannot grant on the owner's database,
   schema or tables). `repo-guardian.externalSetupRoles` carries the
   role list (OQ6).
-- [ ] 1.6 Write `repo-guardian.externalSetupEnv` (PGHOST, PGPORT,
+- [x] 1.6 Write `repo-guardian.externalSetupEnv` (PGHOST, PGPORT,
   PGDATABASE = admin database, PGSSLMODE, PGCONNECT_TIMEOUT, PGUSER and
   PGPASSWORD from the admin Secret's keys, one `<ROLE>_PASSWORD` and
-  one `<ROLE>_USERNAME` per role with a Secret, and each role's
-  expected name as a literal `<ROLE>_EXPECTED`) and `repo-guardian.externalSetupPasswordVars`
-  (the `-v` flags), following `controlsPasswordEnv`/`Vars`.
+  one `<ROLE>_USERNAME` per role with a Secret) and
+  `repo-guardian.externalSetupPasswordVars` (the `-v` flags),
+  following `controlsPasswordEnv`/`Vars`. As built, the expected name
+  is a literal argument in the script (1.7), not a `<ROLE>_EXPECTED`
+  env var: one less thing to wire.
 - [ ] 1.7 Write `repo-guardian.externalSetupScript`: `set -eu`; the
   username check (OQ5): for each role with a Secret, compare
   `<ROLE>_USERNAME` with `<ROLE>_EXPECTED` and exit non-zero naming

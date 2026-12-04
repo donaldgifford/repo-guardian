@@ -1197,3 +1197,63 @@ GRANT SELECT ON ALL TABLES IN SCHEMA public TO {{ $s.readOnly.role }};
 {{- end }}
 RESET ROLE;
 {{- end }}
+
+{{/*
+The external setup Job's env: libpq's connection settings, the admin's
+credentials, and for each role with a Secret its username and password.
+Every credential is a secretKeyRef; nothing secret is in the manifest.
+PGDATABASE is the admin database: the application database may not exist
+yet.
+*/}}
+{{- define "repo-guardian.externalSetupEnv" -}}
+{{- $s := .Values.store.postgres.external.setup -}}
+- name: PGHOST
+  value: {{ $s.host | quote }}
+- name: PGPORT
+  value: {{ $s.port | quote }}
+- name: PGDATABASE
+  value: {{ $s.adminDatabase | quote }}
+- name: PGSSLMODE
+  value: {{ $s.sslmode | quote }}
+- name: PGCONNECT_TIMEOUT
+  value: "10"
+- name: PGUSER
+  valueFrom:
+    secretKeyRef:
+      name: {{ $s.admin.existingSecret }}
+      key: {{ $s.admin.usernameKey }}
+- name: PGPASSWORD
+  valueFrom:
+    secretKeyRef:
+      name: {{ $s.admin.existingSecret }}
+      key: {{ $s.admin.passwordKey }}
+{{- range $r := include "repo-guardian.externalSetupRoles" . | fromJsonArray }}
+{{- if $r.login }}
+- name: {{ $r.env }}_USERNAME
+  valueFrom:
+    secretKeyRef:
+      name: {{ $r.secret }}
+      key: {{ $r.usernameKey }}
+- name: {{ $r.env }}_PASSWORD
+  valueFrom:
+    secretKeyRef:
+      name: {{ $r.secret }}
+      key: {{ $r.passwordKey }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{/*
+psql -v flags binding each login role's password to :'<role>_pw'. The
+password travels as a psql variable and is quoted by psql; it is never
+interpolated into SQL text or a shell string.
+*/}}
+{{- define "repo-guardian.externalSetupPasswordVars" -}}
+{{- $flags := list -}}
+{{- range $r := include "repo-guardian.externalSetupRoles" . | fromJsonArray -}}
+{{- if $r.login -}}
+{{- $flags = append $flags (printf "-v %s_pw=\"$%s_PASSWORD\"" $r.name $r.env) -}}
+{{- end -}}
+{{- end -}}
+{{- join " " $flags -}}
+{{- end }}

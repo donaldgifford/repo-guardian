@@ -1115,3 +1115,85 @@ Every message names the value and the page that documents the Job.
 {{- end -}}
 {{- end -}}
 {{- end }}
+
+{{/*
+The roles the external setup Job manages, as a JSON array of
+{key, name, attrs, login, secret, usernameKey, passwordKey, env}:
+  - the owner, rg_evaluator and rg_remediator always. The migrations
+    grant to both application roles by name, so both must exist even
+    when only one App is configured;
+  - rg_all only for topology=all;
+  - the read-only login only when its Secret is set.
+A role with a Secret logs in and has its password reset on every run. A
+role without one is created NOLOGIN and otherwise left alone. `env` is
+the prefix of the role's env vars (RG_OWNER → RG_OWNER_PASSWORD).
+*/}}
+{{- define "repo-guardian.externalSetupRoles" -}}
+{{- $s := .Values.store.postgres.external.setup -}}
+{{- $roles := list
+    (dict "key" "owner" "name" $s.owner.role "attrs" "NOSUPERUSER NOCREATEROLE")
+    (dict "key" "evaluator" "name" "rg_evaluator" "attrs" "NOSUPERUSER")
+    (dict "key" "remediator" "name" "rg_remediator" "attrs" "NOSUPERUSER") -}}
+{{- if eq .Values.topology "all" -}}
+{{- $roles = append $roles (dict "key" "all" "name" "rg_all" "attrs" "NOSUPERUSER") -}}
+{{- end -}}
+{{- if $s.readOnly.existingSecret -}}
+{{- $roles = append $roles (dict "key" "readOnly" "name" $s.readOnly.role "attrs" "NOSUPERUSER") -}}
+{{- end -}}
+{{- $out := list -}}
+{{- range $r := $roles -}}
+{{- $c := index $s $r.key -}}
+{{- $out = append $out (merge (dict "login" (ne $c.existingSecret "") "secret" $c.existingSecret "usernameKey" $c.usernameKey "passwordKey" $c.passwordKey "env" (upper $r.name)) $r) -}}
+{{- end -}}
+{{- toJson $out -}}
+{{- end }}
+
+{{/*
+The external setup Job's SQL. Idempotent: every statement is safe to
+re-run, and the Job re-runs it whenever its name changes.
+
+It runs as an admin that is NOT a superuser (the RDS master), on
+Postgres 16+, which is why it is shaped the way it is:
+  - CREATEROLE gives the admin only ADMIN OPTION on a role it creates,
+    without SET, and creating or re-owning a database for another role
+    requires being able to SET ROLE to it. So the admin grants itself the
+    owner WITH SET TRUE first. INHERIT FALSE keeps the admin from holding
+    the owner's privileges implicitly.
+  - With INHERIT FALSE the admin does not count as the database's owner
+    once it belongs to the owner role, so the re-own is conditional (a
+    second ALTER DATABASE ... OWNER would fail "must be owner"), and
+    every grant in the application database runs under SET ROLE <owner>.
+    The admin could not grant on the owner's schema or tables otherwise.
+  - CREATE DATABASE cannot run in a DO block or a transaction, hence
+    SELECT ... \gexec.
+The read-only login's default privileges are set by the owner for the
+tables the owner's migrations create later; GRANT SELECT ON ALL TABLES
+covers the ones that already exist.
+*/}}
+{{- define "repo-guardian.externalSetupSQL" -}}
+{{- $s := .Values.store.postgres.external.setup -}}
+{{- $roles := include "repo-guardian.externalSetupRoles" . | fromJsonArray -}}
+{{- $owner := $s.owner.role -}}
+{{- $db := $s.database -}}
+{{- include "repo-guardian.rolesSQL" $roles }}
+{{- if eq .Values.topology "all" }}
+GRANT rg_evaluator, rg_remediator TO rg_all;
+{{- end }}
+GRANT {{ $owner }} TO CURRENT_USER WITH SET TRUE, INHERIT FALSE;
+SELECT format('CREATE DATABASE %I OWNER %I', '{{ $db }}', '{{ $owner }}')
+  WHERE NOT EXISTS (SELECT 1 FROM pg_database WHERE datname = '{{ $db }}') \gexec
+SELECT format('ALTER DATABASE %I OWNER TO %I', '{{ $db }}', '{{ $owner }}')
+  FROM pg_database d JOIN pg_roles r ON r.oid = d.datdba
+  WHERE d.datname = '{{ $db }}' AND r.rolname <> '{{ $owner }}' \gexec
+\connect {{ $db }}
+SET ROLE {{ $owner }};
+GRANT ALL ON SCHEMA public TO {{ $owner }};
+GRANT USAGE ON SCHEMA public TO rg_evaluator, rg_remediator;
+{{- if $s.readOnly.existingSecret }}
+GRANT CONNECT ON DATABASE {{ $db }} TO {{ $s.readOnly.role }};
+GRANT USAGE ON SCHEMA public TO {{ $s.readOnly.role }};
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO {{ $s.readOnly.role }};
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO {{ $s.readOnly.role }};
+{{- end }}
+RESET ROLE;
+{{- end }}

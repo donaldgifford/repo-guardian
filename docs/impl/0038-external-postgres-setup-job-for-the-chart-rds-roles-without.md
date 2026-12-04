@@ -327,7 +327,7 @@ store:
   block from `controlsRolesSQL` into a helper taking a list of
   `{name, attrs, login}`; make `controlsRolesSQL` call it with today's
   list. Diff the baked render before and after: identical.
-- [ ] 1.5 Write `repo-guardian.externalSetupSQL`, in this order:
+- [x] 1.5 Write `repo-guardian.externalSetupSQL`, in this order:
   (1) roles via the 1.4 helper, a role without a Secret created
   `NOLOGIN` and its password left alone (OQ6);
   (2) `GRANT rg_evaluator, rg_remediator TO rg_all` for `topology:
@@ -335,14 +335,24 @@ store:
   (3) `GRANT <owner> TO CURRENT_USER WITH SET TRUE, INHERIT FALSE`;
   (4) `SELECT format('CREATE DATABASE %I OWNER %I', ...) WHERE NOT
   EXISTS (...) \gexec`;
-  (5) `ALTER DATABASE <db> OWNER TO <owner>` (OQ4);
-  (6) `\connect <db>`;
+  (5) `ALTER DATABASE <db> OWNER TO <owner>` (OQ4), through `\gexec`
+  only when the database's owner differs;
+  (6) `\connect <db>`, then `SET ROLE <owner>`;
   (7) `GRANT ALL ON SCHEMA public TO <owner>`, `GRANT USAGE ON SCHEMA
   public TO rg_evaluator, rg_remediator`;
   (8) with a read-only login: `GRANT CONNECT ON DATABASE`, `GRANT
-  USAGE ON SCHEMA public`, then `SET ROLE <owner>`, `ALTER DEFAULT
-  PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO <ro>`, `GRANT
-  SELECT ON ALL TABLES IN SCHEMA public TO <ro>`, `RESET ROLE`.
+  USAGE ON SCHEMA public`, `ALTER DEFAULT PRIVILEGES IN SCHEMA public
+  GRANT SELECT ON TABLES TO <ro>`, `GRANT SELECT ON ALL TABLES IN
+  SCHEMA public TO <ro>`;
+  (9) `RESET ROLE`.
+  As built, two things differ from the first draft of this task, both
+  because the admin holds the owner `INHERIT FALSE`: the re-own is
+  conditional (once the owner owns the database the admin is no longer
+  its owner, so an unconditional `ALTER DATABASE ... OWNER` fails on
+  the second run), and every statement after `\connect` runs under
+  `SET ROLE <owner>` (the admin cannot grant on the owner's database,
+  schema or tables). `repo-guardian.externalSetupRoles` carries the
+  role list (OQ6).
 - [ ] 1.6 Write `repo-guardian.externalSetupEnv` (PGHOST, PGPORT,
   PGDATABASE = admin database, PGSSLMODE, PGCONNECT_TIMEOUT, PGUSER and
   PGPASSWORD from the admin Secret's keys, one `<ROLE>_PASSWORD` and

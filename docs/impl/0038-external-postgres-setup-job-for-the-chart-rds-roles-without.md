@@ -1,7 +1,7 @@
 ---
 id: IMPL-0038
 title: "External Postgres setup Job for the chart (RDS roles without hand-run SQL)"
-status: Draft
+status: Completed
 author: Donald Gifford
 created: 2026-12-03
 ---
@@ -738,29 +738,42 @@ A chart-only release (OQ9).
 <!--docz:tasks:start-->
 #### Tasks
 
-- [ ] 6.1 Bump `charts/repo-guardian/Chart.yaml` `version` to 2.2.0;
+- [x] 6.1 Bump `charts/repo-guardian/Chart.yaml` `version` to 2.2.0;
   `appVersion` stays "2.1.0", so there is no `ui/CHANGELOG.yaml`
   entry.
-- [ ] 6.2 Update any helm-unittest suite that pins the chart version
+- [x] 6.2 Update any helm-unittest suite that pins the chart version
   label.
-- [ ] 6.3 `make ci`, `make helm-test`, `make helm-ct-lint`,
+- [x] 6.3 `make ci`, `make helm-test`, `make helm-ct-lint`,
   `make test-integration`, `make lint-docs` all pass.
-- [ ] 6.4 Commits follow the conventional-commit types `cliff.toml`
+  Passed 2026-12-04, after the fixes from an independent chart review
+  (`helm:chart-reviewer`) made between Phases 5 and 6: the username
+  check no longer prints the value it found; the wait runs to a
+  wall-clock deadline; the name fits 63 characters; guards for an RDS
+  Proxy host, the admin or a template database, reserved role names
+  and a null role Secret; `sslmode` narrowed to `require` | `disable`
+  (the Job mounts no CA bundle, so 1.1's verify modes rendered a Job
+  that could not connect); unknown `setup` keys fail the schema; and
+  NOTES and `aws.md` say how to re-run a failed `argocd`-mode Job,
+  which does not retry by itself. Left as documented limits: no
+  certificate verification, a failed `ALTER ROLE ... PASSWORD` is
+  logged by the server by default, and the image default follows
+  `store.postgres.baked.image`.
+- [x] 6.4 Commits follow the conventional-commit types `cliff.toml`
   and `charts/repo-guardian/cliff.toml` group (`feat(chart): ...`,
   `test(chart): ...`, `docs: ...`).
-- [ ] 6.5 Open one pull request from `feat/helm-chart-features`. Label
+- [x] 6.5 Open one pull request from `feat/helm-chart-features`. Label
   it `dont-release`: no tag is cut, and the chart job publishes 2.2.0
   ([[feedback-check-release-label-effect]]).
-- [ ] 6.6 The description lists the exact values an operator sets for
+- [x] 6.6 The description lists the exact values an operator sets for
   external mode, for the deploying repository to wire: the admin
   Secret (name, `username`/`password` keys), each role's Secret, host,
   port, database, `mode`, `revision`, the waves (setup 1, migrate 2,
   workloads 4), and the DSN Secrets that stay as they are
   (`store.postgres.existingSecret`, `store.controls.*`,
   `api.roDsn`).
-- [ ] 6.7 The description records the 4.12 no-diff commands and the
+- [x] 6.7 The description records the 4.12 no-diff commands and the
   Phase 2 findings.
-- [ ] 6.8 Set this document to `Completed` with `docz status set` and
+- [x] 6.8 Set this document to `Completed` with `docz status set` and
   run `docz update impl`.
 - [ ] 6.9 deferred - human required: after merge, confirm the
   push-triggered `release.yml` run created jobs and the chart

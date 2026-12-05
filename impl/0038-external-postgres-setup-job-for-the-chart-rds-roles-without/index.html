@@ -1,0 +1,7702 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Documentation for repo-guardian">
+      
+      
+        <meta name="author" content="Donald Gifford">
+      
+      
+      
+        <link rel="prev" href="../0037-adopt-donaldgifforddesign-system-in-the-ui-design-0039/">
+      
+      
+        <link rel="next" href="../../investigation/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.0">
+    
+    
+      
+        <title>External Postgres setup Job for the chart (RDS roles without hand-run SQL) - repo-guardian</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    <body dir="ltr">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#impl-0038-external-postgres-setup-job-for-the-chart-rds-roles-without-hand-run-sql" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="repo-guardian" class="md-header__button md-logo" aria-label="repo-guardian" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            repo-guardian
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              External Postgres setup Job for the chart (RDS roles without hand-run SQL)
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="repo-guardian" class="md-nav__button md-logo" aria-label="repo-guardian" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    repo-guardian
+  </label>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" >
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Usage
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Usage
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/controls-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Control-type reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting started with repo-guardian
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/policy-reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy reference (policy directory)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The business UI
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../usage/api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    The read-only API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ADRs
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    ADRs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../adr/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ADDING_RULES/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding a control type
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Design
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Design
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0001-custom-properties-from-backstage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0001: Custom Properties from Backstage
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Approved"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0002-github-api-rate-limit-handling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0002: GitHub API Rate Limit Handling
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Implemented"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0003-tailscale-integration-research/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0003: Tailscale Integration Research
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0004-github-webhook-ip-allowlist-middleware/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0004: GitHub Webhook IP Allowlist Middleware
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0005-helm-chart-for-repo-guardian/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0005: Helm Chart for repo-guardian
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Implemented"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0006-hcl-policy-configuration-and-rule-engine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0006: HCL Policy Configuration and Rule Engine
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Implemented"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0007-reconciler-interface-and-push-event-handler/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0007: Reconciler Interface and Push Event Handler
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Implemented"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0008-additional-rule-types-and-ignore-lists/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0008: Additional Rule Types and Ignore Lists
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Implemented"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0009-distributed-renovate-via-per-repo-github-actions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0009: Distributed Renovate via Per-Repo GitHub Actions
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Approved"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0010-per-org-rule-scoping-and-observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0010: Per-org rule scoping and observability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Implemented"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0011-publish-helm-chart-via-oci-registry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0011: Publish Helm chart via OCI registry
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Implemented"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0012-persistent-reconcile-state-and-multi-replica-coordination/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0012: Persistent reconcile state and multi-replica coordination
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Implemented"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0013-customizable-pr-templates-and-extensible-template-configmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0013: Customizable PR templates and extensible template ConfigMap
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Implemented"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0014-remove-legacy-engine-path-and-deprecated-overlays/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0014: Remove legacy engine path and deprecated overlays
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Implemented"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0015-per-installation-valkey-queue-partitioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0015: Per-installation Valkey queue partitioning
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0016-separate-postgres-read-and-write-endpoints/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0016: Separate Postgres read and write endpoints
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0017-stale-sweep-cutover-and-repository-discovery/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0017: Stale-sweep cutover and repository discovery
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Approved"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0018-deprecate-memory-backend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0018: Deprecate memory backend
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Approved"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0019-configurable-annotation-sourced-custom-properties/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0019: Configurable annotation-sourced custom properties
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Implemented"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0020-absent-check-mode-and-conditional-file-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0020: Absent check mode and conditional file rules
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Implemented"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0021-delayed-requeue-job-contract-and-rate-limit-consolidation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0021: Delayed-requeue job contract and rate-limit consolidation
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Implemented"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0022-compliance-posture-state-dashboard-suite-and-otel-first/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0022: Compliance posture state, dashboard suite, and OTEL-first observability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Implemented"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0023-operator-owned-ingress-remove-the-tailscale-sidecar-and-ip/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0023: Operator-owned ingress: remove the Tailscale sidecar and IP-allowlist middleware
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Implemented"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0025-v2-findings-model-and-v1-data-migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0025: v2 findings model and v1 data migration
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Superseded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0026-v2-temporal-control-plane-and-role-split/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0026: v2 Temporal control plane and role split
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Implemented"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0027-v2-read-only-api-business-ui-and-status-page/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0027: v2 read-only API, business UI, and status page
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Implemented"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0028-temporal-client-auth-oidc-over-mtls-with-openbao-issued/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0028: Temporal client auth: OIDC over mTLS with OpenBao-issued certificates, and KEDA scaling from server metrics
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0029-controls-and-policies-opinionated-compliance-with-separate/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0029: Controls and policies: opinionated compliance with separate evaluation and remediation
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Implemented"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0030-policy-model-enterprise-and-org-policies-and-control-assignment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0030: Policy model: enterprise and org policies and control assignment
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Implemented"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0031-control-framework-controls-control-rules-and-file-controls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0031: Control framework: controls, control rules and file controls
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Implemented"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0032-evaluation-and-remediation-workflows-change-driven-remediation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0032: Evaluation and remediation workflows: change-driven remediation with per-control PRs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Implemented"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0033-fwsync-as-inspiration-shared-hcl-concepts-and-whether-to-reuse/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0033: fwsync as inspiration: shared HCL concepts and whether to reuse it
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0034-codeowners-ownership-control/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0034: CODEOWNERS ownership control
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0035-rgctl-a-standalone-cli-to-inspect-v1-policy-and-find-or-close/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0035: rgctl: a standalone CLI to inspect v1 policy and find or close repo-guardian pull requests
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Implemented"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0036-frontend-design-cleanup-and-refresh-for-the-v2-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0036: Frontend design cleanup and refresh for the v2 UI
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Implemented"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0037-controls-ui-org-tree-findings-fleet-panels-and-status-changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0037: Controls UI: org tree, findings, fleet panels and status changelog
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Implemented"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0038-v200-ga-cutover-and-identity-provider-portability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0038: v2.0.0 GA cutover and identity-provider portability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--In Review"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../design/0039-adopting-donaldgifforddesign-system-in-the-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    DESIGN-0039: Adopting @donaldgifford/design-system in the UI
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Implemented"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Implementation Plans
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Implementation Plans
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0001-repo-guardian-implementation-plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0001: Repo Guardian Implementation Plan
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0002-custom-properties-implementation-plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0002: Custom Properties Implementation Plan
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0003-github-webhook-ip-allowlist-middleware/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0003: GitHub Webhook IP Allowlist Middleware
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0004-helm-chart-for-repo-guardian/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0004: Helm Chart for repo-guardian
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0005-hcl-policy-configuration-and-rule-engine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0005: HCL Policy Configuration and Rule Engine
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0006-reconciler-interface-and-push-event-handler/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0006: Reconciler Interface and Push Event Handler
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0007-additional-rule-types-and-ignore-lists/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0007: Additional Rule Types and Ignore Lists
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0008-distributed-renovate-via-per-repo-github-actions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0008: Distributed Renovate via Per-Repo GitHub Actions
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0009-per-org-rule-scoping-and-observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0009: Per-org rule scoping and observability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0010-publish-helm-chart-via-oci-registry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0010: Publish Helm chart via OCI registry
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0011-persistent-reconcile-state-and-multi-replica-coordination/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0011: Persistent reconcile state and multi-replica coordination
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Implemented"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0012-customizable-pr-templates-and-extensible-template-configmap/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0012: Customizable PR templates and extensible template ConfigMap
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0013-reconcile-open-prs-when-file-rules-become-satisfied/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0013: Reconcile open PRs when file rules become satisfied
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Implemented"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0014-remove-legacy-engine-path-and-deprecated-overlays/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0014: Remove legacy engine path and deprecated overlays
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Implemented"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0015-stale-sweep-cutover-and-repository-discovery/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0015: Stale-sweep cutover and repository discovery
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--In Progress"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0016-deprecate-memory-backend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0016: Deprecate memory backend
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0017-configurable-annotation-sourced-custom-properties/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0017: Configurable annotation-sourced custom properties
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0018-fix-silently-ignored-operator-config/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0018: Fix silently ignored operator config
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0019-absent-check-mode-and-conditional-file-rules/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0019: Absent check mode and conditional file rules
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0020-pre-impl-0019-high-severity-fixes-inv-0011-group-a-high/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0020: Pre-IMPL-0019 high-severity fixes (INV-0011 Group A High)
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0021-post-impl-0019-hardening-and-structural-cleanup-inv-0011-group/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0021: Post-IMPL-0019 hardening and structural cleanup (INV-0011 Group A Medium + Group B)
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0022-delayed-requeue-job-contract-and-rate-limit-consolidation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0022: Delayed-requeue job contract and rate-limit consolidation
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0023-compliance-posture-state-dashboard-suite-and-otel-first/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0023: Compliance posture state, dashboard suite, and OTEL-first observability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0024-operator-owned-ingress-remove-the-tailscale-sidecar-and-ip/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0024: Operator-owned ingress: remove the Tailscale sidecar and IP-allowlist middleware
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0025-v2-findings-model-temporal-control-plane-read-only-api-and-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0025: v2: findings model, Temporal control plane, read-only API and UI
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0026-temporal-client-auth-credential-reload-keda-prometheus-trigger/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0026: Temporal client auth: credential reload and OpenBao-issued certificates
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0027-rgctl-standalone-cli-in-toolsrgctl-to-inspect-v1-policy-and/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0027: rgctl: standalone CLI in tools/rgctl to inspect v1 policy and find or close repo-guardian PRs
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0028-controls-foundations-v1-runtime-removal-client-split-two-apps/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0028: Controls foundations: v1 runtime removal, client split, two Apps, two queues and the fresh schema
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0029-controls-evaluation-policy-model-control-framework-and/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0029: Controls evaluation: policy model, control framework and evaluation workflow
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0030-controls-remediation-per-control-prs-remediation-workflow-and/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0030: Controls remediation: per-control PRs, remediation workflow and the v2.0.0 fresh install
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0031-frontend-design-refresh-for-the-v2-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0031: Frontend design refresh for the v2 UI
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0032-controls-ui-findings-org-tree-fleet-panels-changelog-and-rc11/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0032: Controls UI: findings, org tree, fleet panels, changelog and rc.11 fixes
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0033-identity-provider-portability-for-the-api-and-ui-design-0038/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0033: Identity-provider portability for the API and UI (DESIGN-0038 Part B)
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0034-v200-ga-cutover-with-security-tier-1-design-0038-part-a/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0034: v2.0.0 GA cutover with security tier 1 (DESIGN-0038 Part A)
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--In Progress"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0035-public-docs-site-on-astro-starlight-design-0038-part-c/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0035: Public docs site on Astro Starlight (DESIGN-0038 Part C)
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0036-supply-chain-hardening-design-0038-part-d-tiers-2-3/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0036: Supply-chain hardening (DESIGN-0038 Part D tiers 2-3)
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../0037-adopt-donaldgifforddesign-system-in-the-ui-design-0039/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0037: Adopt @donaldgifford/design-system in the UI (DESIGN-0039)
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Completed"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0038: External Postgres setup Job for the chart (RDS roles without hand-run SQL)
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Completed"></span>
+  
+
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    IMPL-0038: External Postgres setup Job for the chart (RDS roles without hand-run SQL)
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Completed"></span>
+  
+
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#objective" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Objective
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scope" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scope
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Scope">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#in-scope" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        In Scope
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#out-of-scope" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Out of Scope
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pre-implementation-audit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pre-implementation audit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#design-decisions-the-plan-makes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Design decisions the plan makes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-the-phases-are-ordered" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How the phases are ordered
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#implementation-phases" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Implementation Phases
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Implementation Phases">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#phase-1-values-guards-and-the-setup-sql" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 1: Values, guards and the setup SQL
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Phase 1: Values, guards and the setup SQL">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tasks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tasks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#success-criteria" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Success Criteria
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#phase-2-prove-the-sql-as-a-simulated-rds-master" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 2: Prove the SQL as a simulated RDS master
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Phase 2: Prove the SQL as a simulated RDS master">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tasks_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tasks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#success-criteria_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Success Criteria
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#phase-3-the-jobs-shape" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 3: The Job's shape
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Phase 3: The Job&#39;s shape">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tasks_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tasks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#success-criteria_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Success Criteria
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#phase-4-helm-unittest-and-the-no-diff-proof" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 4: helm-unittest and the no-diff proof
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Phase 4: helm-unittest and the no-diff proof">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tasks_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tasks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#success-criteria_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Success Criteria
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#phase-5-documentation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 5: Documentation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Phase 5: Documentation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tasks_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tasks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#success-criteria_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Success Criteria
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#phase-6-release-and-the-pull-request" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 6: Release and the pull request
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Phase 6: Release and the pull request">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tasks_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tasks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#success-criteria_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Success Criteria
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#file-changes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        File Changes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#testing-plan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Testing Plan
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#dependencies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dependencies
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#open-questions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Open Questions
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Open Questions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#oq1-where-do-the-values-live-and-what-are-they-called" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OQ1: Where do the values live and what are they called?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#oq2-what-is-the-default-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OQ2: What is the default mode?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#oq3-what-does-the-name-hash-cover" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OQ3: What does the name hash cover?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#oq4-does-the-owner-own-the-database-or-only-the-schema" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OQ4: Does the owner own the database, or only the schema?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#oq5-where-do-the-owners-and-the-read-only-logins-names-come-from" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OQ5: Where do the owner's and the read-only login's names come from?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#oq6-which-roles-are-created-when" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OQ6: Which roles are created when?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#oq7-a-failed-alter-role-password-can-put-the-password-in-the-server-log" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OQ7: A failed ALTER ROLE ... PASSWORD can put the password in the server log
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#oq8-how-much-of-rds-terraform-variablesmd-is-rewritten-here" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OQ8: How much of rds-terraform-variables.md is rewritten here?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#oq9-what-is-released-and-under-which-label" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OQ9: What is released, and under which label?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#oq10-how-does-the-integration-test-get-the-jobs-script" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OQ10: How does the integration test get the Job's script?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#oq11-does-this-need-a-design-document-first" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OQ11: Does this need a DESIGN document first?
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#references" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        References
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Investigations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Investigations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../investigation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../investigation/0001-tailscale-funnel-for-webhook-testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    INV-0001: Tailscale Funnel for Webhook Testing
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Concluded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../investigation/0002-multi-org-and-forgejo-support-for-repo-guardian/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    INV-0002: Multi-org and Forgejo support for repo-guardian
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Open"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../investigation/0003-pre-existing-branch-422-on-subsequent-reconciles/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    INV-0003: Pre-existing branch 422 on subsequent reconciles
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Resolved"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../investigation/0004-forge-interface-and-package-refactor-for-forgejo-backend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    INV-0004: Forge interface and package refactor for Forgejo backend
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Resolved"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../investigation/0005-stale-prs-when-file-rules-become-satisfied-on-main/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    INV-0005: Stale PRs when file rules become satisfied on main
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Open"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../investigation/0006-per-org-github-app-credentials/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    INV-0006: Per-org GitHub App credentials
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Deferred"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../investigation/0007-gitlab-forge-backend-support/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    INV-0007: GitLab provider backend support
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Open"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../investigation/0008-annotation-sourced-custom-properties-should-be-configurable-not/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    INV-0008: Annotation-sourced custom properties should be configurable, not hardcoded
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Resolved"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../investigation/0009-read-only-status-api-and-web-ui-options/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    INV-0009: Read-only status API and web UI options
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Open"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../investigation/0010-silently-ignored-operator-config-autoclosepr-hcl-attribute-and/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    INV-0010: Silently ignored operator config: auto_close_pr HCL attribute and cross-mode existingSecret
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Resolved"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../investigation/0011-tech-debt-cleanup-inventory-post-impl-0019/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    INV-0011: Tech debt cleanup inventory post IMPL-0019
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Open"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../investigation/0012-inert-budgettracker-and-untrustworthy-alert-pack/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    INV-0012: Inert BudgetTracker and untrustworthy alert pack
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Concluded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../investigation/0013-state-vs-event-metrics-dashboard-suite-and-system-observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    INV-0013: State-vs-event metrics, dashboard suite, and system observability
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Concluded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../investigation/0014-orphan-cleanup-deletes-files-the-default-branch-legitimately/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    INV-0014: Orphan cleanup deletes files the default branch legitimately owns
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Concluded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../investigation/0016-retire-the-baked-tailscale-sidecar-for-operator-managed-ingress/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    INV-0016: Retire the baked Tailscale sidecar for operator-managed ingress
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Concluded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../investigation/0018-repo-guardian-v2-role-split-business-state-and-a-platform-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    INV-0018: repo-guardian v2: role split, business state, and a platform UI
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Open"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../investigation/0019-temporal-as-the-repo-guardian-control-plane/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    INV-0019: Temporal as the repo-guardian control plane
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Open"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../investigation/0020-keda-worker-autoscaling-cannot-authenticate-to-temporal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    INV-0020: KEDA worker autoscaling cannot authenticate to Temporal
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Open"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../investigation/0021-controls-model-assumptions-a1-to-a23-against-the-v2-code/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    INV-0021: Controls model assumptions A1 to A23 against the v2 code
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Concluded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../investigation/0022-controls-designs-against-the-v2-code-github-and-temporal/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    INV-0022: Controls designs against the v2 code, GitHub and Temporal
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Concluded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../investigation/0023-rc11-follow-ups-rule-status-badges-repository-page-and-release/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    INV-0023: rc.11 follow-ups: rule-status badges, repository page and release verification
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Concluded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../investigation/0024-icon-set-for-the-ui/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    INV-0024: Icon set for the UI
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Concluded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../investigation/0025-migrating-the-ui-to-the-shared-donaldgifforddesign-system/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    INV-0025: Migrating the UI to the shared @donaldgifford/design-system package
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Concluded"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_8" >
+        
+          
+          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RFCs
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_8">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    RFCs
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../rfc/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../rfc/0001-repo-compliance-app-repo-guardian/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RFC-0001: Repo Compliance App (repo-guardian)
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Draft"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../rfc/0002-hcl-driven-policy-engine-for-repo-guardian/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    RFC-0002: HCL-driven Policy Engine for repo-guardian
+  
+
+    
+  </span>
+  
+  
+    
+  
+  
+    <span class="md-status md-status--Accepted"></span>
+  
+
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_9" >
+        
+          
+          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_9">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/absent-rules-migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Absent rules and conditional gates migration (appVersion → next minor)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/chart-0.5.0-migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chart 0.5.0 migration runbook (IMPL-0011)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/pr-convergence-migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Chart 0.6.0 / appVersion 1.7.0 — PR convergence migration
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/compliance-reports/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compliance reports
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/custom-properties-security-fix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Custom-properties security fix (IMPL-0020)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/annotation-properties-migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Custom-property annotation migration (appVersion 1.9.1 → next minor)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/property-name-charset/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Custom-property name charset correction (appVersion 1.10.1)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/delayed-requeue-runbook/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Delayed requeue — operator runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/ecr-publish-setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ECR publish setup (maintainer-side)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/rds-terraform-variables/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    External Postgres on RDS — Terraform variable reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/monitoring-generation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Generating dashboards and alerts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/cnpg-homelab-cutover/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Homelab CNPG cutover runbook
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/identity-provider/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Identity providers
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/v2-migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Moving to repo-guardian v2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/migrations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Postgres schema operations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/aws/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Running repo-guardian on AWS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/scaling/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scaling repo-guardian
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/template-migration/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Template migration guide (chart 0.3.x → 0.4.0)
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/v2-onboarding/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Turning on repo-guardian v2
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/verifying-releases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verifying releases
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/ingress/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Webhook ingress
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/ent-setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    repo-guardian GitHub Apps — Enterprise Setup Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/v2-overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    repo-guardian and v2 at a glance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/rgctl/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    rgctl: find and close repo-guardian pull requests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_10" >
+        
+          
+          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Historical
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_10">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Historical
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../historical/adding-rules-1x/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adding a rule to repo-guardian 1.x
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_11" >
+        
+          
+          <label class="md-nav__link" for="__nav_11" id="__nav_11_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Plan
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_11_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_11">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Plan
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../plan/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_12" >
+        
+          
+          <label class="md-nav__link" for="__nav_12" id="__nav_12_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Releases
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_12_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_12">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Releases
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../releases/2.0.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    repo-guardian 2.0.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#objective" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Objective
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scope" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scope
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Scope">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#in-scope" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        In Scope
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#out-of-scope" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Out of Scope
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#pre-implementation-audit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pre-implementation audit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#design-decisions-the-plan-makes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Design decisions the plan makes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#how-the-phases-are-ordered" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        How the phases are ordered
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#implementation-phases" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Implementation Phases
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Implementation Phases">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#phase-1-values-guards-and-the-setup-sql" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 1: Values, guards and the setup SQL
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Phase 1: Values, guards and the setup SQL">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tasks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tasks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#success-criteria" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Success Criteria
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#phase-2-prove-the-sql-as-a-simulated-rds-master" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 2: Prove the SQL as a simulated RDS master
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Phase 2: Prove the SQL as a simulated RDS master">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tasks_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tasks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#success-criteria_1" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Success Criteria
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#phase-3-the-jobs-shape" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 3: The Job's shape
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Phase 3: The Job&#39;s shape">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tasks_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tasks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#success-criteria_2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Success Criteria
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#phase-4-helm-unittest-and-the-no-diff-proof" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 4: helm-unittest and the no-diff proof
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Phase 4: helm-unittest and the no-diff proof">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tasks_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tasks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#success-criteria_3" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Success Criteria
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#phase-5-documentation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 5: Documentation
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Phase 5: Documentation">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tasks_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tasks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#success-criteria_4" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Success Criteria
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#phase-6-release-and-the-pull-request" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phase 6: Release and the pull request
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Phase 6: Release and the pull request">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#tasks_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Tasks
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#success-criteria_5" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Success Criteria
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#file-changes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        File Changes
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#testing-plan" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Testing Plan
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#dependencies" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dependencies
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#open-questions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Open Questions
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Open Questions">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#oq1-where-do-the-values-live-and-what-are-they-called" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OQ1: Where do the values live and what are they called?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#oq2-what-is-the-default-mode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OQ2: What is the default mode?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#oq3-what-does-the-name-hash-cover" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OQ3: What does the name hash cover?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#oq4-does-the-owner-own-the-database-or-only-the-schema" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OQ4: Does the owner own the database, or only the schema?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#oq5-where-do-the-owners-and-the-read-only-logins-names-come-from" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OQ5: Where do the owner's and the read-only login's names come from?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#oq6-which-roles-are-created-when" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OQ6: Which roles are created when?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#oq7-a-failed-alter-role-password-can-put-the-password-in-the-server-log" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OQ7: A failed ALTER ROLE ... PASSWORD can put the password in the server log
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#oq8-how-much-of-rds-terraform-variablesmd-is-rewritten-here" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OQ8: How much of rds-terraform-variables.md is rewritten here?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#oq9-what-is-released-and-under-which-label" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OQ9: What is released, and under which label?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#oq10-how-does-the-integration-test-get-the-jobs-script" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OQ10: How does the integration test get the Job's script?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#oq11-does-this-need-a-design-document-first" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        OQ11: Does this need a DESIGN document first?
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#references" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        References
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+
+<!-- markdownlint-disable-file MD024 MD025 MD041 -->
+
+<h1 id="impl-0038-external-postgres-setup-job-for-the-chart-rds-roles-without-hand-run-sql">IMPL-0038: External Postgres setup Job for the chart (RDS roles without hand-run SQL)</h1>
+<!--toc:start-->
+<!-- markdownlint-capture -->
+<!-- markdownlint-disable MD013 -->
+<ul>
+<li><a href="#objective">Objective</a></li>
+<li><a href="#scope">Scope</a></li>
+<li><a href="#in-scope">In Scope</a></li>
+<li><a href="#out-of-scope">Out of Scope</a></li>
+<li><a href="#pre-implementation-audit">Pre-implementation audit</a></li>
+<li><a href="#design-decisions-the-plan-makes">Design decisions the plan makes</a></li>
+<li><a href="#how-the-phases-are-ordered">How the phases are ordered</a></li>
+<li><a href="#implementation-phases">Implementation Phases</a></li>
+<li><a href="#phase-1-values-guards-and-the-setup-sql">Phase 1: Values, guards and the setup SQL</a><ul>
+<li><a href="#tasks">Tasks</a></li>
+<li><a href="#success-criteria">Success Criteria</a></li>
+</ul>
+</li>
+<li><a href="#phase-2-prove-the-sql-as-a-simulated-rds-master">Phase 2: Prove the SQL as a simulated RDS master</a><ul>
+<li><a href="#tasks-1">Tasks</a></li>
+<li><a href="#success-criteria-1">Success Criteria</a></li>
+</ul>
+</li>
+<li><a href="#phase-3-the-jobs-shape">Phase 3: The Job's shape</a><ul>
+<li><a href="#tasks-2">Tasks</a></li>
+<li><a href="#success-criteria-2">Success Criteria</a></li>
+</ul>
+</li>
+<li><a href="#phase-4-helm-unittest-and-the-no-diff-proof">Phase 4: helm-unittest and the no-diff proof</a><ul>
+<li><a href="#tasks-3">Tasks</a></li>
+<li><a href="#success-criteria-3">Success Criteria</a></li>
+</ul>
+</li>
+<li><a href="#phase-5-documentation">Phase 5: Documentation</a><ul>
+<li><a href="#tasks-4">Tasks</a></li>
+<li><a href="#success-criteria-4">Success Criteria</a></li>
+</ul>
+</li>
+<li><a href="#phase-6-release-and-the-pull-request">Phase 6: Release and the pull request</a><ul>
+<li><a href="#tasks-5">Tasks</a></li>
+<li><a href="#success-criteria-5">Success Criteria</a></li>
+</ul>
+</li>
+<li><a href="#file-changes">File Changes</a></li>
+<li><a href="#testing-plan">Testing Plan</a></li>
+<li><a href="#dependencies">Dependencies</a></li>
+<li><a href="#open-questions">Open Questions</a></li>
+<li><a href="#oq1-where-do-the-values-live-and-what-are-they-called">OQ1: Where do the values live and what are they called?</a></li>
+<li><a href="#oq2-what-is-the-default-mode">OQ2: What is the default mode?</a></li>
+<li><a href="#oq3-what-does-the-name-hash-cover">OQ3: What does the name hash cover?</a></li>
+<li><a href="#oq4-does-the-owner-own-the-database-or-only-the-schema">OQ4: Does the owner own the database, or only the schema?</a></li>
+<li><a href="#oq5-where-do-the-owners-and-the-read-only-logins-names-come-from">OQ5: Where do the owner's and the read-only login's names come from?</a></li>
+<li><a href="#oq6-which-roles-are-created-when">OQ6: Which roles are created when?</a></li>
+<li><a href="#oq7-a-failed-alter-role--password-can-put-the-password-in-the-server-log">OQ7: A failed ALTER ROLE ... PASSWORD can put the password in the server log</a></li>
+<li><a href="#oq8-how-much-of-rds-terraform-variablesmd-is-rewritten-here">OQ8: How much of rds-terraform-variables.md is rewritten here?</a></li>
+<li><a href="#oq9-what-is-released-and-under-which-label">OQ9: What is released, and under which label?</a></li>
+<li><a href="#oq10-how-does-the-integration-test-get-the-jobs-script">OQ10: How does the integration test get the Job's script?</a></li>
+<li><a href="#oq11-does-this-need-a-design-document-first">OQ11: Does this need a DESIGN document first?</a></li>
+<li><a href="#references">References</a></li>
+</ul>
+<!-- markdownlint-restore -->
+<!--toc:end-->
+
+<!--docz:objective:start-->
+<h2 id="objective">Objective</h2>
+<p>Add an opt-in setup Job to the chart that, on <code>store.postgres.mode:
+external</code>, connects as the instance's admin (the RDS master user) and
+creates or updates every database role repo-guardian needs, so nobody
+runs the SQL in <code>docs/operations/v2-onboarding.md</code> and
+<code>docs/operations/aws.md</code> by hand. The target environment is EKS with
+Argo CD against Amazon RDS for PostgreSQL 18, with every credential
+arriving as an existing Secret from External Secrets Operator.</p>
+<p><strong>Implements:</strong> no RFC or DESIGN. The source is the deployment brief
+"Add an external-Postgres database setup Job to the repo-guardian and
+boopd charts" (2026-12-03), repo-guardian half only. It extends
+<a href="../../design/0032-evaluation-and-remediation-workflows-change-driven-remediation/">DESIGN-0032</a>
+D8/D31 (the controls database roles), which left external mode to
+hand-run SQL.</p>
+<p>Baseline: chart 2.1.0 / appVersion 2.1.0 (<code>v2.1.0</code>). Baked and CNPG
+behaviour does not change.</p>
+<!--docz:objective:end-->
+
+<!--docz:scope:start-->
+<h2 id="scope">Scope</h2>
+<!--docz:in-scope:start-->
+<h3 id="in-scope">In Scope</h3>
+<ul>
+<li>A setup Job rendered only with <code>store.postgres.mode: external</code> and
+  the new opt-in value, off by default.</li>
+<li>Idempotent SQL: create the database if missing, create each role if
+  missing, reset each password from its Secret on every run, apply
+  ownership, grants and default privileges.</li>
+<li>Roles: the owner (default <code>rg_owner</code>), <code>rg_evaluator</code>,
+  <code>rg_remediator</code>, <code>rg_all</code> for <code>topology: all</code>, and the API's
+  read-only login (default <code>rg_api_ro</code>).</li>
+<li>Two modes: <code>argocd</code> (a plain resource in sync wave 1 with a content
+  hash in its name, no TTL) and <code>helm</code> (a <code>pre-install,pre-upgrade</code>
+  hook).</li>
+<li>A hardened pod: non-root, read-only root filesystem, all
+  capabilities dropped, RuntimeDefault seccomp, no service account
+  token, <code>backoffLimit</code>, <code>activeDeadlineSeconds</code>, a <code>pg_isready</code> wait.</li>
+<li><code>values.yaml</code>, <code>values.schema.json</code>, render guards, helm-unittest
+  suites.</li>
+<li>An integration test against <code>postgres:18</code> as a <code>NOSUPERUSER
+  CREATEROLE CREATEDB</code> admin that runs the Job's real script.</li>
+<li>Docs: <code>aws.md</code>, <code>v2-onboarding.md</code>, <code>rds-terraform-variables.md</code>,
+  the chart README template, <code>CLAUDE.md</code>.</li>
+<li>One pull request, labelled <code>dont-release</code>, with chart <code>version</code>
+  2.2.0.</li>
+</ul>
+<!--docz:in-scope:end-->
+
+<!--docz:out-of-scope:start-->
+<h3 id="out-of-scope">Out of Scope</h3>
+<ul>
+<li>The boopd chart. The brief covers both; this plan is repo-guardian
+  only.</li>
+<li>Any change to baked or CNPG provisioning, their Secrets or their
+  hook Jobs.</li>
+<li>Any change to the migrations, the binary or the role names the
+  migrations fix (<code>rg_evaluator</code>, <code>rg_remediator</code>, <code>rg_all</code>).</li>
+<li>Creating the RDS instance, RDS Proxy, Secrets Manager secrets or the
+  <code>ExternalSecret</code> objects. The chart reads Secrets that exist.</li>
+<li>NetworkPolicies. The chart renders none today (audit below), so
+  there is no egress rule to add.</li>
+<li>Restarting workloads after a password rotation. The Job resets the
+  database password; rolling the pods that hold the old DSN stays the
+  operator's (documented).</li>
+<li>IAM database authentication.</li>
+<li>Adopting a database whose tables are owned by a role other than the
+  configured owner. The Job targets an empty database or one this
+  chart's owner already migrated.</li>
+</ul>
+<!--docz:out-of-scope:end-->
+<!--docz:scope:end-->
+
+<h2 id="pre-implementation-audit">Pre-implementation audit</h2>
+<p>Verified against the tree at <code>cc97e3f</code> on 2026-12-03.</p>
+<ul>
+<li><strong>External mode provisions nothing.</strong>
+  <code>repo-guardian.controlsProvisioned</code> is true only for <code>baked</code> and
+  <code>cnpg</code>. <code>tests/controls_store_test.yaml</code> has "external provisions
+  nothing in the chart". <code>validateControlsStore</code> requires the per-role
+  DSN Secrets on external, and <code>validateRoles</code> requires
+  <code>api.roDsn.existingSecret</code> for split + api on external.</li>
+<li><strong>What baked has to reuse.</strong> <code>templates/store-postgres-roles.yaml</code>
+  renders the <code>&lt;pg&gt;-controls-roles</code> Job from
+  <code>repo-guardian.controlsRolesSQL</code>, <code>controlsPasswordVars</code>,
+  <code>controlsPasswordEnv</code> and <code>pgWaitScript</code>. All of the first three
+  read <code>repo-guardian.controlsDBRoles</code>, which adds <code>rg_owner</code> only
+  when <code>mode == "baked"</code>, and <code>controlsPasswordEnv</code> hard-codes the
+  Secret name <code>&lt;pg&gt;-&lt;role&gt;</code> with key <code>password</code>. Reuse therefore means
+  parameterising the role list and the Secret reference, not calling
+  the helpers as they are.</li>
+<li><strong>The existing SQL does not use <code>DO</code> blocks, and must not start
+  to.</strong> It uses <code>SELECT ... AS missing \gset</code> + <code>\if :missing</code> and
+  then <code>ALTER ROLE ... PASSWORD :'&lt;role&gt;_pw'</code>. psql does not expand
+  <code>:'var'</code> inside a dollar-quoted <code>DO</code> body, so a <code>DO</code> block cannot
+  take the password as a variable. The brief's "<code>DO</code> blocks" is met in
+  intent (create if missing) by the <code>\gset</code>/<code>\if</code> pattern.</li>
+<li><strong>Hard-coded baked assumptions.</strong> The baked Job connects to
+  <code>PGDATABASE=repoguardian</code> as <code>PGUSER=repoguardian</code>; <code>roGrantsSQL</code>
+  names the database <code>repoguardian</code> and <code>FOR ROLE repoguardian</code>. The
+  external Job needs its own database name, admin database, host, port
+  and <code>sslmode</code>.</li>
+<li><strong>The read-only login.</strong> Baked and CNPG call it <code>repoguardian_ro</code>;
+  <code>aws.md</code> and <code>pgtest.ReadOnlyRole</code> call the external one
+  <code>rg_api_ro</code>. Migration <code>00001_core.sql</code> grants to <code>repoguardian_ro</code>
+  when it exists and sets default privileges for it, so the external
+  Job must refuse that name. <code>aws.md</code> has the owner run <code>ALTER DEFAULT
+  PRIVILEGES</code> and <code>GRANT SELECT ON ALL TABLES</code> by hand after the first
+  migration; the Job replaces both.</li>
+<li><strong>Both application roles must exist whichever Apps are configured.</strong>
+  The migrations grant to <code>rg_evaluator</code> and <code>rg_remediator</code> by name
+  (<code>00001</code>, <code>00009</code>), so the Job creates both even when only one App
+  is set, and <code>rg_all</code> is a member of both.</li>
+<li><strong>Argo ladder.</strong> <code>_helpers.tpl</code> documents waves 0 (everything
+  else), 1 (controls-roles Job), 2 (migrate), 3 (read-only role Job),
+  4 (workloads). <code>argoHook</code> renders a <code>Sync</code> hook with
+  <code>BeforeHookCreation</code>. The baked roles Job and the new Job are
+  mutually exclusive by mode, so wave 1 is free on external.</li>
+<li><strong>Migrate Job on external.</strong> It reads <code>STORE_DSN</code> from
+  <code>store.postgres.existingSecret</code> (the owner's DSN) through
+  <code>migrateDSNEnv</code>; hooks <code>post-install,pre-upgrade,pre-rollback</code>,
+  weight 0. No change needed.</li>
+<li><strong>Pod security precedent.</strong> The baked psql Jobs run with
+  <code>store.postgres.baked.podSecurityContext</code> (uid/gid 999), drop all
+  capabilities, RuntimeDefault seccomp, and are explicitly <em>not</em>
+  read-only-root ("the image's shell may spool the SQL heredoc to
+  /tmp"). The new Job mounts an <code>emptyDir</code> at <code>/tmp</code> to get a
+  read-only root.</li>
+<li><strong>No NetworkPolicy</strong> exists anywhere under <code>charts/repo-guardian</code>.</li>
+<li><strong>Nothing sets <code>ttlSecondsAfterFinished</code></strong>, and no template hashes
+  content into a resource name yet (only <code>checksum/*</code> annotations in
+  <code>deployment.yaml</code>).</li>
+<li><strong>Integration tests.</strong> <code>pgtest.Start</code> runs <code>postgres:18.4-alpine</code>
+  with a superuser <code>test</code>; <code>pgtest.ControlsRoles</code> creates the roles
+  with its own Go statements ("Keep the statements in step with the
+  chart's store-postgres-roles init script"). No Go test renders the
+  chart today. The CI <code>test-integration</code> job installs Go only (no
+  helm) and runs on the <code>go</code>, <code>sql</code> and <code>workflows</code> filters, not
+  <code>helm</code>, so a chart-SQL test would neither run nor trigger there
+  without a CI change.</li>
+<li><strong><code>docs/operations/rds-terraform-variables.md</code> is v1 in six
+  places</strong>: requirements 1, 2 and 4 (in-process migrations, one DSN),
+  § Pinning (golang-migrate; recommends
+  <code>default_query_exec_mode=simple_protocol</code>), § Chart values
+  (<code>store.postgres.maxConns</code>, which now fails the render),
+  § Connection math, the verification checklist
+  (<code>repo_state|schema_migrations</code>), and the "Migrations run in every
+  replica" limitation. <code>simple_protocol</code> appears nowhere else in the
+  repository.</li>
+<li><strong>Release.</strong> <code>Chart.yaml</code> is 2.1.0 / "2.1.0". <code>ct.yaml</code> has
+  <code>check-version-increment: false</code>. <code>check:changelog</code> requires a
+  <code>ui/CHANGELOG.yaml</code> entry only when <code>appVersion</code> changes.</li>
+</ul>
+<h2 id="design-decisions-the-plan-makes">Design decisions the plan makes</h2>
+<p>These follow from the brief and the audit. The ones with real
+alternatives were settled in <a href="#open-questions">Open Questions</a>.</p>
+<ol>
+<li><strong>One new template</strong>, <code>templates/store-postgres-setup.yaml</code>, and
+   one new helper section in <code>_helpers.tpl</code>. The baked template is not
+   touched.</li>
+<li><strong>Shared SQL through a parameterised helper.</strong> The create-if-missing</li>
+<li><code>ALTER ROLE ... PASSWORD</code> block moves into a helper that takes a
+   role list; <code>controlsRolesSQL</code> calls it with today's list so the
+   baked render stays byte-identical (asserted in Phase 4).</li>
+<li><strong>The script connects twice.</strong> First to the admin database
+   (<code>postgres</code>) for roles and <code>CREATE DATABASE ... \gexec</code>, then
+   <code>\connect</code> to the application database for schema grants and
+   default privileges.</li>
+<li><strong>Owner-run statements use <code>SET ROLE</code>.</strong> The admin runs <code>GRANT
+   &lt;owner&gt; TO CURRENT_USER WITH SET TRUE, INHERIT FALSE</code>, then <code>SET
+   ROLE &lt;owner&gt;</code> for <code>ALTER DEFAULT PRIVILEGES</code> and <code>GRANT SELECT ON
+   ALL TABLES</code>, then <code>RESET ROLE</code>. An RDS master is not a superuser
+   and cannot grant on another role's tables any other way.</li>
+<li><strong>Passwords never enter SQL text or shell strings.</strong> Each is an env
+   var from its Secret, bound with <code>psql -v &lt;role&gt;_pw="$VAR"</code> and used
+   as <code>:'&lt;role&gt;_pw'</code>. The script has no <code>set -x</code>, runs psql with
+   <code>--no-psqlrc -v ON_ERROR_STOP=1 -v VERBOSITY=terse</code>, and never
+   echoes a variable.</li>
+<li><strong>Wave 1</strong>, the baked roles Job's slot.</li>
+<li><strong><code>sslmode=require</code> by default</strong> (<code>PGSSLMODE</code>), configurable for
+   <code>verify-full</code>.</li>
+<li><strong>The Job needs <code>store.controls.enabled</code>.</strong> Without it the workers
+   connect as the owner and the roles are unused; a guard says so.</li>
+</ol>
+<h2 id="how-the-phases-are-ordered">How the phases are ordered</h2>
+<p>The risk is Postgres 16+ role semantics under a non-superuser admin,
+so the SQL is proven first: Phase 1 lands the values and the SQL with
+a minimal Job, Phase 2 runs that Job's real script against
+<code>postgres:18</code> as a simulated RDS master. Only then does Phase 3 finish
+the Job's shape (name hash, modes, hardening), Phase 4 lock it with
+helm-unittest, Phase 5 rewrite the docs against final value names, and
+Phase 6 release. All six phases are one pull request
+([[feedback-one-pr-per-impl]] in memory).</p>
+<h2 id="implementation-phases">Implementation Phases</h2>
+<p>Each phase builds on the previous one. A phase is complete when all its
+tasks are checked off and its success criteria are met.</p>
+<hr />
+<!--docz:phase:start-->
+<h3 id="phase-1-values-guards-and-the-setup-sql">Phase 1: Values, guards and the setup SQL</h3>
+<p>The value surface, the render guards, and the SQL as a helper, with a
+minimal Job that renders the script so Phase 2 has something real to
+run. Value names per OQ1.</p>
+<pre><code class="language-yaml">store:
+  postgres:
+    external:
+      setup:
+        enabled: false
+        mode: &quot;&quot;                  # argocd | helm; required when enabled
+        revision: &quot;&quot;              # bump to force a re-run, e.g. on rotation
+        host: &quot;&quot;                  # instance endpoint, never RDS Proxy
+        port: 5432
+        database: repoguardian
+        adminDatabase: postgres
+        sslmode: require
+        image: &quot;&quot;                 # empty = store.postgres.baked.image
+        admin:      {existingSecret: &quot;&quot;, usernameKey: username, passwordKey: password}
+        owner:      {role: rg_owner,  existingSecret: &quot;&quot;, usernameKey: username, passwordKey: password}
+        evaluator:  {existingSecret: &quot;&quot;, usernameKey: username, passwordKey: password}
+        remediator: {existingSecret: &quot;&quot;, usernameKey: username, passwordKey: password}
+        all:        {existingSecret: &quot;&quot;, usernameKey: username, passwordKey: password}
+        readOnly:   {role: rg_api_ro, existingSecret: &quot;&quot;, usernameKey: username, passwordKey: password}
+        backoffLimit: 6
+        activeDeadlineSeconds: 300
+        waitSeconds: 240
+        resources: {}
+</code></pre>
+<!--docz:tasks:start-->
+<h4 id="tasks">Tasks</h4>
+<ul>
+<li>[x] 1.1 Add the <code>store.postgres.external.setup</code> block to
+  <code>values.yaml</code> with helm-docs comments on every key, including the
+  "instance endpoint, never RDS Proxy" note on <code>host</code>.</li>
+<li>[x] 1.2 Add the block to <code>values.schema.json</code>: types, <code>mode</code> enum
+  (<code>""</code>, <code>argocd</code>, <code>helm</code>), <code>sslmode</code> enum, integer bounds, and the
+  identifier pattern <code>^[a-z_][a-z0-9_]{0,62}$</code> on <code>owner.role</code>,
+  <code>readOnly.role</code>, <code>database</code> and <code>adminDatabase</code> (they are rendered
+  into SQL as identifiers).</li>
+<li>[x] 1.3 Add <code>repo-guardian.externalSetupEnabled</code> and
+  <code>repo-guardian.validateExternalSetup</code> to <code>_helpers.tpl</code>, included
+  from the new template and from <code>deployment.yaml</code> beside the other
+  guards. It fails the render when: <code>enabled</code> with <code>store.postgres.mode</code>
+  other than <code>external</code>; <code>enabled</code> without <code>store.controls.enabled</code>;
+  <code>setup.mode</code> empty or unknown;
+  <code>host</code> empty; <code>admin.existingSecret</code> or <code>owner.existingSecret</code>
+  empty; a role the topology needs has no Secret (per OQ6);
+  <code>readOnly.role</code> or <code>owner.role</code> is <code>repoguardian_ro</code>; any two role
+  names collide; <code>waitSeconds &gt;= activeDeadlineSeconds</code>. Each message
+  names the value and links
+  <code>docs/operations/aws.md#database-setup-job</code>.</li>
+<li>[x] 1.4 Extract the create-if-missing + <code>ALTER ROLE ... PASSWORD</code>
+  block from <code>controlsRolesSQL</code> into a helper taking a list of
+  <code>{name, attrs, login}</code>; make <code>controlsRolesSQL</code> call it with today's
+  list. Diff the baked render before and after: identical.</li>
+<li>[x] 1.5 Write <code>repo-guardian.externalSetupSQL</code>, in this order:
+  (1) roles via the 1.4 helper, a role without a Secret created
+  <code>NOLOGIN</code> and its password left alone (OQ6);
+  (2) <code>GRANT rg_evaluator, rg_remediator TO rg_all</code> for <code>topology:
+  all</code>;
+  (3) <code>GRANT &lt;owner&gt; TO CURRENT_USER WITH SET TRUE, INHERIT FALSE</code>;
+  (4) <code>SELECT format('CREATE DATABASE %I OWNER %I', ...) WHERE NOT
+  EXISTS (...) \gexec</code>;
+  (5) <code>ALTER DATABASE &lt;db&gt; OWNER TO &lt;owner&gt;</code> (OQ4), through <code>\gexec</code>
+  only when the database's owner differs;
+  (6) <code>\connect &lt;db&gt;</code>, then <code>SET ROLE &lt;owner&gt;</code>;
+  (7) <code>GRANT ALL ON SCHEMA public TO &lt;owner&gt;</code>, <code>GRANT USAGE ON SCHEMA
+  public TO rg_evaluator, rg_remediator</code>;
+  (8) with a read-only login: <code>GRANT CONNECT ON DATABASE</code>, <code>GRANT
+  USAGE ON SCHEMA public</code>, <code>ALTER DEFAULT PRIVILEGES IN SCHEMA public
+  GRANT SELECT ON TABLES TO &lt;ro&gt;</code>, <code>GRANT SELECT ON ALL TABLES IN
+  SCHEMA public TO &lt;ro&gt;</code>;
+  (9) <code>RESET ROLE</code>.
+  As built, two things differ from the first draft of this task, both
+  because the admin holds the owner <code>INHERIT FALSE</code>: the re-own is
+  conditional (once the owner owns the database the admin is no longer
+  its owner, so an unconditional <code>ALTER DATABASE ... OWNER</code> fails on
+  the second run), and every statement after <code>\connect</code> runs under
+  <code>SET ROLE &lt;owner&gt;</code> (the admin cannot grant on the owner's database,
+  schema or tables). <code>repo-guardian.externalSetupRoles</code> carries the
+  role list (OQ6).</li>
+<li>[x] 1.6 Write <code>repo-guardian.externalSetupEnv</code> (PGHOST, PGPORT,
+  PGDATABASE = admin database, PGSSLMODE, PGCONNECT_TIMEOUT, PGUSER and
+  PGPASSWORD from the admin Secret's keys, one <code>&lt;ROLE&gt;_PASSWORD</code> and
+  one <code>&lt;ROLE&gt;_USERNAME</code> per role with a Secret) and
+  <code>repo-guardian.externalSetupPasswordVars</code> (the <code>-v</code> flags),
+  following <code>controlsPasswordEnv</code>/<code>Vars</code>. As built, the expected name
+  is a literal argument in the script (1.7), not a <code>&lt;ROLE&gt;_EXPECTED</code>
+  env var: one less thing to wire.</li>
+<li>[x] 1.7 Write <code>repo-guardian.externalSetupScript</code>: <code>set -eu</code>; the
+  username check (OQ5): for each role with a Secret, compare
+  <code>&lt;ROLE&gt;_USERNAME</code> with the role's name (a literal in the script) and
+  exit non-zero naming the role and both names, before any connection
+  is made; the <code>pg_isready</code> wait sized from <code>waitSeconds</code>; then one
+  <code>psql --no-psqlrc -v ON_ERROR_STOP=1 -v VERBOSITY=terse &lt;vars&gt;
+  &lt;&lt;'SQL'</code>. As built, the wait is a sibling of <code>pgWaitScript</code>, not a
+  parameter on it, so the baked render is untouched.</li>
+<li>[x] 1.8 Add <code>templates/store-postgres-setup.yaml</code> with a minimal Job
+  (fixed name, the image, the script, the env, <code>namespace: {{
+  .Release.Namespace }}</code>), gated on <code>externalSetupEnabled</code>.</li>
+<li>[x] 1.9 <code>make helm-lint</code> and <code>make helm-unittest</code> pass with no
+  existing suite changed.</li>
+</ul>
+<!--docz:tasks:end-->
+
+<!--docz:criteria:start-->
+<h4 id="success-criteria">Success Criteria</h4>
+<ul>
+<li>With default values, and with each of baked, cnpg and external
+  values that do not set <code>setup.enabled</code>, <code>helm template</code> output is
+  byte-identical to the same render at <code>v2.1.0</code>.</li>
+<li>With <code>setup.enabled</code>, the Job renders and its script contains no
+  password, no Secret value and no <code>DO $$</code> block that reads a psql
+  variable.</li>
+<li>Every guard in 1.3 fails the render with a message naming the value.</li>
+<li><code>make helm-lint</code> and <code>make helm-unittest</code> pass.</li>
+</ul>
+<!--docz:criteria:end-->
+<!--docz:phase:end-->
+
+<hr />
+<!--docz:phase:start-->
+<h3 id="phase-2-prove-the-sql-as-a-simulated-rds-master">Phase 2: Prove the SQL as a simulated RDS master</h3>
+<p>An integration test that runs the Job's real script, taken from <code>helm
+template</code>, against <code>postgres:18</code> as an admin created <code>NOSUPERUSER
+CREATEROLE CREATEDB</code>. Nothing in this phase runs as the container's
+superuser except creating that admin.</p>
+<!--docz:tasks:start-->
+<h4 id="tasks_1">Tasks</h4>
+<ul>
+<li>[x] 2.1 Add <code>pgtest.StartAsRDSAdmin(tb)</code>: start the container, then
+  as the superuser create <code>rds_admin LOGIN NOSUPERUSER CREATEROLE
+  CREATEDB</code> with a password containing shell- and SQL-hostile
+  characters (<code>'</code>, <code>"</code>, <code>$</code>, <code>\</code>, backtick, space, <code>%</code>, <code>;</code>), and
+  return its connection details. The container joins a Docker network
+  so a second container can reach it by name.</li>
+<li>[x] 2.2 Add a test helper that runs <code>helm template</code> with a
+  testdata values file (<code>--show-only
+  templates/store-postgres-setup.yaml</code>), decodes the Job, and returns
+  its image, script and env names. A missing <code>helm</code> binary fails the
+  test, never skips it.</li>
+<li>[x] 2.3 Add a helper that runs that script in a container from the
+  Job's image on the same network, with the Job's env filled from test
+  values and the Job's security settings: uid 999, read-only root
+  filesystem, tmpfs at <code>/tmp</code>, all capabilities dropped. It returns
+  the exit code and combined output.</li>
+<li>[x] 2.4 <code>TestExternalSetup_FirstRunCreatesEverything</code> (database
+  absent): the database exists and is owned by the owner; each role
+  exists with the expected attributes (<code>rolsuper</code>, <code>rolcreaterole</code>,
+  <code>rolcanlogin</code>); <code>rg_all</code> is a member of both application roles.</li>
+<li>[x] 2.5 <code>TestExternalSetup_DatabaseAlreadyExists</code>: the admin creates
+  the database first (as RDS does with <code>database_name</code>), so it starts
+  owned by the admin; the run succeeds and ownership moves.</li>
+<li>[x] 2.6 <code>TestExternalSetup_IsIdempotent</code>: run twice, second run
+  exits 0, and a catalog snapshot (<code>pg_roles</code>, <code>pg_auth_members</code>,
+  <code>pg_database.datdba</code>, <code>pg_default_acl</code>, schema ACL) is equal before
+  and after.</li>
+<li>[x] 2.7 <code>TestExternalSetup_RotatesAPassword</code>: run, connect as
+  <code>rg_evaluator</code>, change that role's password input, run again; the
+  old password is refused and the new one connects. Passwords carry
+  the hostile characters from 2.1.</li>
+<li>[x] 2.8 <code>TestExternalSetup_MigrationsRunAsOwner</code>: after the setup,
+  apply the whole controls chain with <code>postgres.NewControlsMigrator</code>
+  as the owner, then connect as each role and prove its boundary: the
+  evaluator and remediator pass <code>RequireControlsSchema</code>; the read-only
+  login can <code>SELECT</code> from a table the migrations created and is
+  refused an <code>INSERT</code>; <code>rg_all</code> can do what both application roles
+  can.</li>
+<li>[x] 2.9 <code>TestExternalSetup_ReadOnlySeesLaterTables</code>: after 2.8, the
+  owner creates a new table; the read-only login can read it (the
+  default privileges took).</li>
+<li>[x] 2.10 <code>TestExternalSetup_OutputHoldsNoPassword</code>: on a successful
+  run and on a forced failure (an unreachable role membership, or a
+  bad identifier), the container output contains none of the
+  passwords.</li>
+<li>[x] 2.11 <code>TestExternalSetup_SplitTopologyHasNoRgAll</code> and the
+  no-read-only-Secret case: the roles OQ6 says are not created are
+  absent.</li>
+<li>[x] 2.11a <code>TestExternalSetup_RefusesAMismatchedUsername</code>: a role
+  Secret whose <code>username</code> differs from the chart's role name makes the
+  script exit non-zero before any SQL; no role and no database was
+  created, and the output names the role.</li>
+<li>[x] 2.12 Fix whatever 2.4–2.11 find in the Phase 1 SQL, and record
+  each Postgres 16+ finding (membership <code>SET</code>/<code>INHERIT</code> options, what
+  <code>ALTER DATABASE OWNER</code> and <code>ALTER DEFAULT PRIVILEGES</code> needed) in the
+  helper's comment.
+  Findings, all recorded in <code>_helpers.tpl</code>:
+  (i) the first run failed on <code>ALTER ROLE ... NOSUPERUSER</code> with
+  "permission denied to alter role": on Postgres 16+ only a superuser
+  may name the SUPERUSER attribute in <code>ALTER ROLE</code>, in either
+  direction. The external role list names no <code>NOSUPERUSER</code> (the baked
+  list, run by a superuser, is unchanged). The by-hand SQL in the
+  docs uses <code>CREATE ROLE ... NOSUPERUSER</code>, which is allowed; 5.1 and
+  5.5 keep it to <code>CREATE</code>.
+  (ii) creating or re-owning the database needs <code>GRANT &lt;owner&gt; TO
+  CURRENT_USER WITH SET TRUE</code>; without it both fail with "must be able
+  to SET ROLE".
+  (iii) the conditional re-own and the <code>SET ROLE &lt;owner&gt;</code> block from
+  1.5 hold as written.
+  The by-name test in 2.11 is
+  <code>TestExternalSetup_CreatesOnlyTheRolesTheTopologyNeeds</code>, three
+  subtests.</li>
+<li>[x] 2.13 Prove the suite is not vacuous
+  ([[feedback-verify-test-non-vacuous]]): remove the <code>GRANT &lt;owner&gt; TO
+  CURRENT_USER</code> line and confirm 2.5 fails; remove the <code>ALTER ROLE ...
+  PASSWORD</code> line and confirm 2.7 fails; remove the default-privileges
+  line and confirm 2.9 fails. Restore each.
+  Done 2026-12-04. Without the self-grant every test that runs the
+  Job fails ("must be able to SET ROLE"). With the password reset
+  only on creation, <code>RotatesAPassword</code> fails ("the old password still
+  logs in") and so does the forced-failure case of 2.10. Without the
+  default privileges, <code>ReadOnlySeesLaterTables</code> and
+  <code>MigrationsRunAsOwner</code> fail on "permission denied for table". One
+  thing the suite does not prove: <code>VERBOSITY=terse</code> is not what keeps
+  the password out of the output in 2.10's failure (psql prints no
+  statement text for a permission error at default verbosity either);
+  it stays as cover for errors that carry a position.</li>
+<li>[x] 2.14 CI: add <code>azure/setup-helm</code> to the <code>test-integration</code> job
+  and add <code>needs.changes.outputs.helm == 'true'</code> to its <code>if:</code>, so a
+  chart change runs the test.</li>
+<li>[x] 2.15 <code>make test-integration</code> passes locally.</li>
+</ul>
+<!--docz:tasks:end-->
+
+<!--docz:criteria:start-->
+<h4 id="success-criteria_1">Success Criteria</h4>
+<ul>
+<li>Every test in 2.4–2.11 passes with the admin a non-superuser, and
+  the test asserts <code>rolsuper = false</code> for the role it connects as
+  before running anything.</li>
+<li>The three neutralised-fix checks in 2.13 each turned a test red.</li>
+<li>The <code>test-integration</code> job runs on a pull request that changes only
+  <code>charts/**</code>.</li>
+</ul>
+<!--docz:criteria:end-->
+<!--docz:phase:end-->
+
+<hr />
+<!--docz:phase:start-->
+<h3 id="phase-3-the-jobs-shape">Phase 3: The Job's shape</h3>
+<p>Turn the minimal Job into the one the brief specifies: two modes, a
+content hash in the name, no TTL, a hardened pod.</p>
+<!--docz:tasks:start-->
+<h4 id="tasks_2">Tasks</h4>
+<ul>
+<li>[x] 3.1 <code>repo-guardian.externalSetupHash</code>: the first 8 hex
+  characters of a sha256 over the rendered script, <code>revision</code>, and
+  every other value that reaches the Job's spec: image, host, port,
+  admin database, <code>sslmode</code>, Secret names and keys, resources,
+  deadlines (OQ3).</li>
+<li>[x] 3.2 <code>mode: argocd</code>: name <code>&lt;fullname&gt;-db-setup-&lt;hash&gt;</code>, annotation
+  <code>argocd.argoproj.io/sync-wave: "1"</code>, no <code>argocd.argoproj.io/hook</code>,
+  no <code>helm.sh/hook</code>, no <code>ttlSecondsAfterFinished</code>. A comment in the
+  template says why each of the three is absent.</li>
+<li>[x] 3.3 <code>mode: helm</code>: name <code>&lt;fullname&gt;-db-setup</code>, <code>helm.sh/hook:
+  pre-install,pre-upgrade</code>, weight <code>-5</code>, delete policy
+  <code>before-hook-creation,hook-succeeded</code>, plus <code>argoHook "1"</code> so an
+  Argo CD user who picks this mode still gets an ordered (every-sync)
+  run instead of a PreSync one.</li>
+<li>[x] 3.4 Pod: <code>restartPolicy: Never</code>, <code>automountServiceAccountToken:
+  false</code>, no <code>serviceAccountName</code>, <code>imagePullSecrets</code> from values,
+  pod <code>securityContext</code> <code>runAsNonRoot: true</code>, uid/gid 999,
+  <code>seccompProfile: RuntimeDefault</code>.</li>
+<li>[x] 3.5 Container: <code>readOnlyRootFilesystem: true</code>,
+  <code>allowPrivilegeEscalation: false</code>, <code>capabilities.drop: [ALL]</code>, an
+  <code>emptyDir</code> (<code>medium: Memory</code>, small <code>sizeLimit</code>) at <code>/tmp</code>,
+  <code>resources</code> from values.</li>
+<li>[x] 3.6 <code>backoffLimit</code> and <code>activeDeadlineSeconds</code> from values.</li>
+<li>[x] 3.7 Labels: the chart labels plus
+  <code>app.kubernetes.io/component: postgres-setup</code> on the Job and pod.</li>
+<li>[x] 3.8 Update the ladder comment above <code>argoHook</code> in
+  <code>_helpers.tpl</code>: wave 1 is "the controls-roles Job (baked) or the
+  external setup Job".</li>
+<li>[x] 3.9 Add the Job to <code>NOTES.txt</code> when enabled: its name, and that
+  a rotation needs a <code>revision</code> bump and a workload restart.</li>
+<li>[x] 3.10 Re-run the Phase 2 suite; 2.3 already applies the same
+  security settings, so the read-only root is proven against the real
+  image.</li>
+<li>[x] 3.11 <code>helm template ... | grep -E '^kind:|^  namespace:'</code> shows
+  the Job with the release namespace (the PR #67 rule).</li>
+</ul>
+<!--docz:tasks:end-->
+
+<!--docz:criteria:start-->
+<h4 id="success-criteria_2">Success Criteria</h4>
+<ul>
+<li>In <code>argocd</code> mode two renders of the same values produce the same
+  Job name; changing the SQL-affecting values or <code>revision</code> changes
+  it.</li>
+<li>The Job carries no TTL in either mode.</li>
+<li>The Phase 2 suite passes against the hardened container.</li>
+</ul>
+<!--docz:criteria:end-->
+<!--docz:phase:end-->
+
+<hr />
+<!--docz:phase:start-->
+<h3 id="phase-4-helm-unittest-and-the-no-diff-proof">Phase 4: helm-unittest and the no-diff proof</h3>
+<!--docz:tasks:start-->
+<h4 id="tasks_3">Tasks</h4>
+<ul>
+<li>[x] 4.1 New suite <code>tests/external_setup_test.yaml</code>. Off by default:
+  the template renders no document with default values, with baked,
+  with cnpg, and with external without <code>setup.enabled</code>.</li>
+<li>[x] 4.2 On, <code>argocd</code> mode: <code>isKind: Job</code>; name matches
+  <code>^rg-repo-guardian-db-setup-[0-9a-f]{8}$</code>; wave <code>"1"</code>;
+  <code>notExists</code> on <code>argocd.argoproj.io/hook</code>, <code>helm.sh/hook</code> and
+  <code>spec.ttlSecondsAfterFinished</code>.</li>
+<li>[x] 4.3 On, <code>helm</code> mode: fixed name, the three Helm hook
+  annotations, the Argo Sync hook in wave 1, no TTL.</li>
+<li>[x] 4.4 Secrets wiring, asserted by env <strong>name</strong> and by
+  <code>secretKeyRef</code> name and key (the <code>secret_scoping_test.yaml</code> lesson:
+  a <code>valueFrom</code>-only match passes vacuously): PGUSER and PGPASSWORD
+  from the admin Secret's keys; one password env and one username env per
+  configured role from that role's Secret and keys, with the expected
+  name beside it as a literal; no env for a role with no Secret.</li>
+<li>[x] 4.5 Connection env: PGHOST, PGPORT, PGDATABASE (the admin
+  database), PGSSLMODE default <code>require</code> and overridden.</li>
+<li>[x] 4.6 Pod security: every field from 3.4 and 3.5, the <code>/tmp</code>
+  <code>emptyDir</code>, <code>automountServiceAccountToken: false</code>, <code>backoffLimit</code>,
+  <code>activeDeadlineSeconds</code>.</li>
+<li>[x] 4.7 Script content (<code>matchRegex</code> on <code>args[0]</code>): the <code>pg_isready</code>
+  wait; <code>\gexec</code>; the owner and read-only names from values; <code>rg_all</code>
+  present for <code>topology: all</code> and absent for <code>split</code>; no <code>:'..._pw'</code>
+  for a role without a Secret; the image defaults to
+  <code>store.postgres.baked.image</code> and honours <code>setup.image</code>.</li>
+<li>[x] 4.8 The name changes when, and only when, it should. Pin the
+  rendered name for a base values set as a literal, then assert: it is
+  unchanged when an unrelated value changes (<code>evaluator.replicas</code>,
+  <code>image.tag</code>, <code>resources</code> elsewhere); it differs when <code>revision</code>
+  changes; it differs when a SQL-affecting value changes
+  (<code>owner.role</code>, <code>database</code>, <code>topology</code>); and it differs when a
+  connection input changes (<code>host</code>, <code>image</code>, a Secret name).</li>
+<li>[x] 4.9 One negative case per guard in 1.3 (<code>failedTemplate</code> with
+  <code>errorPattern</code>), and a positive case beside each.</li>
+<li>[x] 4.10 Extend <code>tests/argo_sync_test.yaml</code>: the external setup Job
+  sits in wave 1 as a plain resource, before migrate's wave 2; the
+  baked roles Job does not render on external.</li>
+<li>[x] 4.11 Extend <code>tests/controls_store_test.yaml</code>: "external
+  provisions nothing in the chart" still holds with the setup off,
+  and baked's <code>controlsRolesSQL</code> output is pinned so the 1.4 refactor
+  cannot drift.</li>
+<li>[x] 4.12 No-diff proof against <code>v2.1.0</code>: render the chart from the
+  <code>v2.1.0</code> tag and from the branch for (i) external + controls values
+  and (ii) baked with <code>baked.existingSecret</code> (the default baked render
+  generates random passwords and cannot be diffed), filter the
+  <code>helm.sh/chart</code> label, and <code>diff</code>. Record the commands and the empty
+  result in the pull request.</li>
+<li>[x] 4.13 <code>make helm-test</code>, <code>make helm-ct-lint</code>, and
+  <code>make lint-alerts</code> pass. <code>ci/ci-values.yaml</code> stays as it is (the
+  setup is off, there is no external Postgres in kind).</li>
+</ul>
+<!--docz:tasks:end-->
+
+<!--docz:criteria:start-->
+<h4 id="success-criteria_3">Success Criteria</h4>
+<ul>
+<li><code>make helm-test</code> and <code>make helm-ct-lint</code> pass.</li>
+<li>The 4.12 diff is empty for both value sets.</li>
+<li>Each new negative guard test was seen to fail with the guard
+  removed.</li>
+</ul>
+<!--docz:criteria:end-->
+<!--docz:phase:end-->
+
+<hr />
+<!--docz:phase:start-->
+<h3 id="phase-5-documentation">Phase 5: Documentation</h3>
+<p>Written last so every value name is final.</p>
+<!--docz:tasks:start-->
+<h4 id="tasks_4">Tasks</h4>
+<ul>
+<li>[x] 5.1 <code>docs/operations/aws.md</code> § Database users: replace "create
+  them yourself, before the first <code>helm install</code>" with a new
+  § Database setup Job (anchor <code>database-setup-job</code>): what it does,
+  the value block, the two modes and when to pick each, the
+  <code>revision</code> bump on rotation, and that Argo CD needs pruning on to
+  remove a superseded Job. Keep the by-hand SQL as a "without the
+  Job" alternative, corrected to match what the Job runs.</li>
+<li>[x] 5.2 <code>aws.md</code> § Credentials via External Secrets Operator: add
+  the <code>ExternalSecret</code> shape that yields a <code>username</code>/<code>password</code>
+  Secret per role and for the admin, beside the existing DSN one, and
+  state that both come from the same Secrets Manager secret.</li>
+<li>[x] 5.3 <code>aws.md</code> § Connection pooling: state that the setup Job,
+  the migrate Job and the API connect to the instance endpoint
+  directly and why (CREATE DATABASE and role DDL, goose's session
+  advisory lock, the API's session <code>SET</code>s); the security-group list
+  gains "EKS nodes → the database on 5432 (setup Job)".</li>
+<li>[x] 5.4 <code>aws.md</code>: RDS specifics the Job depends on: the master user
+  is <code>rds_superuser</code>, not a superuser; <code>rds.force_ssl=1</code> and
+  <code>sslmode=require</code>; the Postgres 16+ membership rule and what the Job
+  grants itself; whether <code>database_name</code> was set makes no difference;
+  and that <code>ALTER ROLE ... PASSWORD</code> reaches the server as a
+  statement, so leave <code>log_statement</code> at <code>none</code> on this instance
+  (OQ7).</li>
+<li>[x] 5.5 <code>docs/operations/v2-onboarding.md</code> § Controls database
+  roles: the <code>external</code> bullet points at the Job first and the
+  by-hand SQL second; add the read-only login to the SQL block, which
+  omits it today.</li>
+<li>[x] 5.6 <code>docs/operations/rds-terraform-variables.md</code> (OQ8): rewrite
+  the six v1 passages the audit lists for the controls line (the
+  migrate Job and its owner DSN, per-role DSNs, <code>evaluator.dbPoolSize</code>
+  / <code>remediator.dbPoolSize</code> in place of <code>maxConns</code>, the controls
+  tables in the checklist), and note <code>database_name</code> may now be left
+  unset when the setup Job is on.</li>
+<li>[x] 5.7 Same file, § Pinning: change the recommendation from
+  <code>default_query_exec_mode=simple_protocol</code> to <code>exec</code>, with the
+  reason: pgx's <code>simple_protocol</code> interpolates parameters into the SQL
+  text, so large values exceed RDS Proxy's 16 KB pin threshold, and
+  pgx's own documentation says to prefer <code>exec</code>. Verify both claims
+  against the pinned pgx version's source and the RDS Proxy
+  documentation before writing them.</li>
+<li>[x] 5.8 <code>charts/repo-guardian/README.md.gotmpl</code>: a short "External
+  Postgres setup Job" section linking <code>aws.md</code>; run <code>make helm-docs</code>
+  and commit the regenerated <code>README.md</code>. Never edit <code>README.md</code>
+  directly.</li>
+<li>[x] 5.9 <code>docs/operations/v2-migration.md</code>: no removed value, so no
+  table change; add one line under the chart values that external mode
+  can now provision roles.</li>
+<li>[x] 5.10 <code>CLAUDE.md</code>: one paragraph under § Release, beside "Chart
+  hooks under Argo CD": the external setup Job is the one Job that is
+  <em>not</em> a hook under Argo CD and why (once per change, hashed name, no
+  TTL), the <code>\gset</code>/<code>\if</code> rule (psql variables do not expand in <code>DO</code>
+  bodies), and the non-superuser integration test.</li>
+<li>[x] 5.11 Update the comment in <code>pgtest.ControlsRoles</code> to name the
+  setup Job as the third place the role statements live.</li>
+<li>[x] 5.12 <code>make lint-docs</code> passes (strict mkdocs build; the new
+  anchor resolves from <code>v2-onboarding.md</code>).</li>
+</ul>
+<!--docz:tasks:end-->
+
+<!--docz:criteria:start-->
+<h4 id="success-criteria_4">Success Criteria</h4>
+<ul>
+<li>No page tells an operator on external mode that hand-run SQL is the
+  only way.</li>
+<li><code>rds-terraform-variables.md</code> names no value that fails the render
+  and no <code>simple_protocol</code> recommendation.</li>
+<li><code>make lint-docs</code> passes and <code>git diff</code> on
+  <code>charts/repo-guardian/README.md</code> is exactly what <code>make helm-docs</code>
+  produced.</li>
+</ul>
+<!--docz:criteria:end-->
+<!--docz:phase:end-->
+
+<hr />
+<!--docz:phase:start-->
+<h3 id="phase-6-release-and-the-pull-request">Phase 6: Release and the pull request</h3>
+<p>A chart-only release (OQ9).</p>
+<!--docz:tasks:start-->
+<h4 id="tasks_5">Tasks</h4>
+<ul>
+<li>[x] 6.1 Bump <code>charts/repo-guardian/Chart.yaml</code> <code>version</code> to 2.2.0;
+  <code>appVersion</code> stays "2.1.0", so there is no <code>ui/CHANGELOG.yaml</code>
+  entry.</li>
+<li>[x] 6.2 Update any helm-unittest suite that pins the chart version
+  label.</li>
+<li>[x] 6.3 <code>make ci</code>, <code>make helm-test</code>, <code>make helm-ct-lint</code>,
+  <code>make test-integration</code>, <code>make lint-docs</code> all pass.
+  Passed 2026-12-04, after the fixes from an independent chart review
+  (<code>helm:chart-reviewer</code>) made between Phases 5 and 6: the username
+  check no longer prints the value it found; the wait runs to a
+  wall-clock deadline; the name fits 63 characters; guards for an RDS
+  Proxy host, the admin or a template database, reserved role names
+  and a null role Secret; <code>sslmode</code> narrowed to <code>require</code> | <code>disable</code>
+  (the Job mounts no CA bundle, so 1.1's verify modes rendered a Job
+  that could not connect); unknown <code>setup</code> keys fail the schema; and
+  NOTES and <code>aws.md</code> say how to re-run a failed <code>argocd</code>-mode Job,
+  which does not retry by itself. Left as documented limits: no
+  certificate verification, a failed <code>ALTER ROLE ... PASSWORD</code> is
+  logged by the server by default, and the image default follows
+  <code>store.postgres.baked.image</code>.</li>
+<li>[x] 6.4 Commits follow the conventional-commit types <code>cliff.toml</code>
+  and <code>charts/repo-guardian/cliff.toml</code> group (<code>feat(chart): ...</code>,
+  <code>test(chart): ...</code>, <code>docs: ...</code>).</li>
+<li>[x] 6.5 Open one pull request from <code>feat/helm-chart-features</code>. Label
+  it <code>dont-release</code>: no tag is cut, and the chart job publishes 2.2.0
+  ([[feedback-check-release-label-effect]]).</li>
+<li>[x] 6.6 The description lists the exact values an operator sets for
+  external mode, for the deploying repository to wire: the admin
+  Secret (name, <code>username</code>/<code>password</code> keys), each role's Secret, host,
+  port, database, <code>mode</code>, <code>revision</code>, the waves (setup 1, migrate 2,
+  workloads 4), and the DSN Secrets that stay as they are
+  (<code>store.postgres.existingSecret</code>, <code>store.controls.*</code>,
+  <code>api.roDsn</code>).</li>
+<li>[x] 6.7 The description records the 4.12 no-diff commands and the
+  Phase 2 findings.</li>
+<li>[x] 6.8 Set this document to <code>Completed</code> with <code>docz status set</code> and
+  run <code>docz update impl</code>.</li>
+<li>[ ] 6.9 deferred - human required: after merge, confirm the
+  push-triggered <code>release.yml</code> run created jobs and the chart
+  published to GHCR at the new version.</li>
+<li>[ ] 6.10 deferred - human required: first sync on EKS against RDS:
+  the Job completes once, a re-sync does not re-run it, a <code>revision</code>
+  bump does.</li>
+</ul>
+<!--docz:tasks:end-->
+
+<!--docz:criteria:start-->
+<h4 id="success-criteria_5">Success Criteria</h4>
+<ul>
+<li>CI is green on the pull request, including <code>helm-unittest</code>,
+  <code>helm-test</code> and <code>test-integration</code>.</li>
+<li>The pull request carries <code>dont-release</code> and the operator
+  value list.</li>
+<li>The chart is published at the new version with the Job template in
+  it.</li>
+</ul>
+<!--docz:criteria:end-->
+<!--docz:phase:end-->
+
+<hr />
+<!--docz:file-changes:start-->
+<h2 id="file-changes">File Changes</h2>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Action</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>charts/repo-guardian/templates/store-postgres-setup.yaml</code></td>
+<td>Create</td>
+<td>The setup Job, both modes</td>
+</tr>
+<tr>
+<td><code>charts/repo-guardian/templates/_helpers.tpl</code></td>
+<td>Modify</td>
+<td><code>externalSetup*</code> helpers, the guard, the shared role-SQL helper, the ladder comment</td>
+</tr>
+<tr>
+<td><code>charts/repo-guardian/templates/deployment.yaml</code></td>
+<td>Modify</td>
+<td>Include the new guard</td>
+</tr>
+<tr>
+<td><code>charts/repo-guardian/templates/NOTES.txt</code></td>
+<td>Modify</td>
+<td>The Job's name and the rotation note</td>
+</tr>
+<tr>
+<td><code>charts/repo-guardian/values.yaml</code></td>
+<td>Modify</td>
+<td><code>store.postgres.external.setup</code></td>
+</tr>
+<tr>
+<td><code>charts/repo-guardian/values.schema.json</code></td>
+<td>Modify</td>
+<td>The same block</td>
+</tr>
+<tr>
+<td><code>charts/repo-guardian/tests/external_setup_test.yaml</code></td>
+<td>Create</td>
+<td>The new suite</td>
+</tr>
+<tr>
+<td><code>charts/repo-guardian/tests/argo_sync_test.yaml</code></td>
+<td>Modify</td>
+<td>Wave 1 on external</td>
+</tr>
+<tr>
+<td><code>charts/repo-guardian/tests/controls_store_test.yaml</code></td>
+<td>Modify</td>
+<td>Pin baked's SQL</td>
+</tr>
+<tr>
+<td><code>charts/repo-guardian/Chart.yaml</code></td>
+<td>Modify</td>
+<td><code>version</code></td>
+</tr>
+<tr>
+<td><code>charts/repo-guardian/README.md.gotmpl</code>, <code>README.md</code></td>
+<td>Modify</td>
+<td>New section, regenerated</td>
+</tr>
+<tr>
+<td><code>internal/store/postgres/pgtest/pgtest.go</code></td>
+<td>Modify</td>
+<td><code>StartAsRDSAdmin</code>, the comment</td>
+</tr>
+<tr>
+<td><code>internal/store/postgres/externalsetup_integration_test.go</code></td>
+<td>Create</td>
+<td>The Phase 2 suite</td>
+</tr>
+<tr>
+<td><code>internal/store/postgres/testdata/external-setup-values.yaml</code></td>
+<td>Create</td>
+<td>Values the test renders</td>
+</tr>
+<tr>
+<td><code>.github/workflows/ci.yml</code></td>
+<td>Modify</td>
+<td>helm in <code>test-integration</code>, the <code>helm</code> filter</td>
+</tr>
+<tr>
+<td><code>docs/operations/aws.md</code></td>
+<td>Modify</td>
+<td>The Job replaces the by-hand step</td>
+</tr>
+<tr>
+<td><code>docs/operations/v2-onboarding.md</code></td>
+<td>Modify</td>
+<td>External bullet, read-only login</td>
+</tr>
+<tr>
+<td><code>docs/operations/rds-terraform-variables.md</code></td>
+<td>Modify</td>
+<td>v1 passages, <code>exec</code></td>
+</tr>
+<tr>
+<td><code>docs/operations/v2-migration.md</code></td>
+<td>Modify</td>
+<td>One line</td>
+</tr>
+<tr>
+<td><code>CLAUDE.md</code></td>
+<td>Modify</td>
+<td>The setup Job paragraph</td>
+</tr>
+</tbody>
+</table>
+<!--docz:file-changes:end-->
+
+<!--docz:testing:start-->
+<h2 id="testing-plan">Testing Plan</h2>
+<ul>
+<li><strong>helm-unittest</strong> (Phase 4): off by default in all three modes; the
+  Job's name, wave, hooks, TTL absence, Secret wiring by env name, pod
+  security, script content; the name's stability and its changes; one
+  negative and one positive case per guard.</li>
+<li><strong>No-diff</strong> (4.12): rendered output against the <code>v2.1.0</code> tag for
+  external and baked value sets.</li>
+<li><strong>Integration</strong> (Phase 2, <code>integration</code> build tag, testcontainers):
+  the Job's real script from <code>helm template</code>, run in the Job's image
+  under the Job's security settings, against <code>postgres:18</code> as a
+  <code>NOSUPERUSER CREATEROLE CREATEDB</code> admin: first run, pre-existing
+  database, idempotence, rotation, real migrations as the owner, a
+  connection as each role, later tables visible to the read-only
+  login, no password in output.</li>
+<li><strong>Non-vacuous checks</strong> (2.13, Phase 4 criteria): each fix
+  neutralised once and the test seen to fail.</li>
+<li><strong>Not covered here:</strong> a real RDS instance (<code>rds_superuser</code>,
+  <code>rds.force_ssl</code>), and Argo CD's behaviour on re-sync. Both are task
+  6.10, the maintainer's.</li>
+</ul>
+<!--docz:testing:end-->
+
+<!--docz:dependencies:start-->
+<h2 id="dependencies">Dependencies</h2>
+<ul>
+<li><code>helm</code> in the <code>test-integration</code> CI job (task 2.14).</li>
+<li>Docker for testcontainers, as the existing integration tests need.</li>
+<li>The deploying repository provides the ESO <code>ExternalSecret</code> objects
+  and the Argo CD Application (pruning on).</li>
+<li>Nothing in the binary or the migrations.</li>
+</ul>
+<h2 id="open-questions">Open Questions</h2>
+<p>All eleven were decided on 2026-12-04. Option (a) was the
+recommendation in each; OQ5 was decided (b).</p>
+<h3 id="oq1-where-do-the-values-live-and-what-are-they-called">OQ1: Where do the values live and what are they called?</h3>
+<ul>
+<li><strong>(a)</strong> ✅ recommended: <code>store.postgres.external.setup.*</code>, as in the
+  Phase 1 block. It sits beside <code>baked</code> and <code>cnpg</code> as the third
+  mode-scoped block, and the per-role keys (<code>evaluator</code>, <code>remediator</code>,
+  <code>all</code>) match <code>store.controls.*</code>.</li>
+<li><strong>(b)</strong> <code>store.setup.*</code>, the shape the brief suggests for boopd.
+  Shorter, and the same name in both charts; it reads as if it applied
+  to baked and cnpg too.</li>
+<li><strong>(c)</strong> Put the per-role password Secrets under the existing
+  <code>store.controls.&lt;role&gt;</code> blocks (<code>passwordSecret</code>) and only the
+  connection and admin settings under <code>external.setup</code>. Fewer new
+  blocks; splits one feature across two places and leaves the owner
+  and read-only login without a home.</li>
+<li><strong>other:</strong></li>
+</ul>
+<p><strong>Decision:</strong> 2026-12-04, (a). <code>store.postgres.external.setup.*</code>, the brief's own example.</p>
+<h3 id="oq2-what-is-the-default-mode">OQ2: What is the default <code>mode</code>?</h3>
+<p>Off by default either way; this is what an operator gets on setting
+only <code>enabled: true</code>.</p>
+<ul>
+<li><strong>(a)</strong> ✅ recommended: no default. <code>mode</code> is required when the Job
+  is enabled and the guard names both choices. A plain-Helm user who
+  got <code>argocd</code> by default would race the migrate hook against a plain
+  Job; an Argo CD user who got <code>helm</code> would re-run it every sync.
+  Neither is a safe silent default.</li>
+<li><strong>(b)</strong> Default <code>argocd</code>. It is the environment this was written
+  for; a plain-Helm user must know to change it.</li>
+<li><strong>(c)</strong> Default <code>helm</code>. Matches every other Job in the chart (a hook
+  with both annotation sets, which under Argo CD runs each sync and is
+  idempotent); an Argo CD user must opt in to the once-per-change
+  behaviour.</li>
+<li><strong>other:</strong></li>
+</ul>
+<p><strong>Decision:</strong> 2026-12-04, (a). No default: <code>setup.mode</code> is required when the Job is enabled.</p>
+<h3 id="oq3-what-does-the-name-hash-cover">OQ3: What does the name hash cover?</h3>
+<p>A Job's pod template is immutable. If anything in it changes while the
+name stays the same, Argo CD's apply fails on the immutable field. The
+brief asks for "the rendered SQL plus <code>revision</code>", changing "only
+then".</p>
+<ul>
+<li><strong>(a)</strong> ✅ recommended: the rendered script (SQL and shell),
+  <code>revision</code>, and every other value that reaches the Job's spec: image,
+  host, port, admin database, <code>sslmode</code>, the Secret names and keys,
+  resources, deadlines. Every one of them is a change to the Job, so
+  every one must produce a new Job; "only then" becomes "only when the
+  Job itself would differ". Changes elsewhere in the chart still leave
+  the name alone.</li>
+<li><strong>(b)</strong> Exactly the SQL and <code>revision</code>, as the brief words it. A
+  change of host, image or Secret name then needs a <code>revision</code> bump by
+  hand or the sync fails on an immutable field.</li>
+<li><strong>(c)</strong> (b), plus <code>argocd.argoproj.io/sync-options: Replace=true</code> on
+  the Job so a spec change replaces it. Keeps the brief's wording;
+  replacing a completed Job re-runs it, which is the thing the hash
+  exists to control.</li>
+<li><strong>other:</strong></li>
+</ul>
+<p><strong>Decision:</strong> 2026-12-04, (a). The hash covers the rendered script, <code>revision</code> and every
+value that reaches the Job's spec. This departs from the brief's "SQL
+plus revision, and only then" because the pod template is immutable.</p>
+<h3 id="oq4-does-the-owner-own-the-database-or-only-the-schema">OQ4: Does the owner own the database, or only the schema?</h3>
+<ul>
+<li><strong>(a)</strong> ✅ recommended: both. <code>ALTER DATABASE &lt;db&gt; OWNER TO &lt;owner&gt;</code>
+  (and <code>CREATE DATABASE ... OWNER</code> when it is missing), plus <code>GRANT ALL
+  ON SCHEMA public TO &lt;owner&gt;</code>. On Postgres 15+ <code>public</code> belongs to
+  <code>pg_database_owner</code>, so owning the database is what actually makes
+  the owner the schema's owner and lets migration <code>00009</code>'s schema
+  grant take; the explicit grant covers a database the Job could not
+  re-own.</li>
+<li><strong>(b)</strong> Schema grant only, as the documents say today. The master
+  user keeps the database; the owner holds <code>ALL</code> on <code>public</code> without
+  owning it, and <code>00009</code> warns and grants nothing (harmless, since the
+  Job grants <code>USAGE</code> itself).</li>
+<li><strong>other:</strong></li>
+</ul>
+<p><strong>Decision:</strong> 2026-12-04, (a). The owner owns the database and holds <code>ALL</code> on <code>public</code>.</p>
+<h3 id="oq5-where-do-the-owners-and-the-read-only-logins-names-come-from">OQ5: Where do the owner's and the read-only login's names come from?</h3>
+<p>The other three names are fixed by the migrations.</p>
+<ul>
+<li><strong>(a)</strong> ✅ recommended: chart values (<code>owner.role</code>, <code>readOnly.role</code>,
+  defaults <code>rg_owner</code> and <code>rg_api_ro</code>), validated by the schema and
+  rendered into the SQL. The Secret's <code>username</code> key is not read for
+  these roles; the operator keeps it equal to the value. The name is
+  visible in the render and covered by the hash.</li>
+<li><strong>(b)</strong> (a), and the Job also reads each role Secret's <code>username</code>
+  and fails before any SQL when it differs from the value. Catches a
+  mismatched Secret early; five more env vars and a shell loop.</li>
+<li><strong>(c)</strong> The Secret's <code>username</code> is the only source, passed as a psql
+  variable and quoted with <code>:"name"</code>. No name in values; the rendered
+  SQL no longer shows which roles it touches and a wrong Secret
+  creates a wrongly named role.</li>
+<li><strong>other:</strong></li>
+</ul>
+<p><strong>Decision:</strong> 2026-12-04, (b), not the recommendation. Names come from chart values, and the
+Job also reads each role Secret's <code>username</code> and fails before any SQL
+when it differs. Tasks 1.1, 1.6, 1.7, 2.11a and 4.4 carry it.</p>
+<h3 id="oq6-which-roles-are-created-when">OQ6: Which roles are created when?</h3>
+<ul>
+<li><strong>(a)</strong> ✅ recommended: the owner, <code>rg_evaluator</code> and
+  <code>rg_remediator</code> always (the migrations grant to both by name);
+  <code>rg_all</code> only with <code>topology: all</code>; the read-only login only when
+  <code>readOnly.existingSecret</code> is set, and required when <code>topology:
+  split</code> with <code>api.enabled</code>. A Secret is required for the owner and
+  for each role whose pods run (evaluator with <code>github.eval.appId</code>,
+  remediator with <code>github.remediate.appId</code>, <code>all</code> on <code>topology: all</code>).
+  A role created without a Secret is <code>NOLOGIN</code> and its password is
+  never touched.</li>
+<li><strong>(b)</strong> Create all five every time and require all five Secrets.
+  Simplest rule and SQL; the operator maintains Secrets for logins
+  nothing uses.</li>
+<li><strong>(c)</strong> Create only roles with a Secret. Fewest surprises about what
+  exists; a single-App install then has no <code>rg_remediator</code> and the
+  first migration fails on its grant.</li>
+<li><strong>other:</strong></li>
+</ul>
+<p><strong>Decision:</strong> 2026-12-04, (a). Owner, <code>rg_evaluator</code> and <code>rg_remediator</code> always; <code>rg_all</code> on
+<code>topology: all</code>; the read-only login when its Secret is set; a role
+without a Secret is <code>NOLOGIN</code>.</p>
+<h3 id="oq7-a-failed-alter-role-password-can-put-the-password-in-the-server-log">OQ7: A failed <code>ALTER ROLE ... PASSWORD</code> can put the password in the server log</h3>
+<p>Postgres logs a failing statement (<code>log_min_error_statement</code>), and
+<code>log_statement = ddl</code> or <code>all</code> logs every one; on RDS that goes to
+CloudWatch. The baked Job has the same property today.</p>
+<ul>
+<li><strong>(a)</strong> ✅ recommended: accept and document it. <code>aws.md</code> says to
+  leave <code>log_statement</code> at <code>none</code> on this instance, and task 2.10
+  proves the pod's own output stays clean. The statement only fails
+  when the role is missing, which the preceding step rules out.</li>
+<li><strong>(b)</strong> Send a SCRAM-SHA-256 verifier in place of the password,
+  computed in the Job before psql runs. Nothing recoverable reaches
+  the server; it needs a hashing tool the <code>postgres</code> image may not
+  carry, and more shell to get wrong.</li>
+<li><strong>(c)</strong> (a), plus <code>SET LOCAL log_min_error_statement = panic</code> around
+  the statement where the admin is allowed to set it. Narrow extra
+  cover; whether an <code>rds_superuser</code> may set it needs checking on real
+  RDS, which the test cannot do.</li>
+<li><strong>other:</strong></li>
+</ul>
+<p><strong>Decision:</strong> 2026-12-04, (a). Accepted and documented (task 5.4).</p>
+<h3 id="oq8-how-much-of-rds-terraform-variablesmd-is-rewritten-here">OQ8: How much of <code>rds-terraform-variables.md</code> is rewritten here?</h3>
+<ul>
+<li><strong>(a)</strong> ✅ recommended: fix the six v1 passages the audit lists and
+  the <code>exec</code> recommendation, in this pull request. It is the page the
+  deploying repository reads next to this Job, and two of the passages
+  name a value that fails the render.</li>
+<li><strong>(b)</strong> Fix only <code>simple_protocol</code> → <code>exec</code> and the <code>maxConns</code>
+  block, and put a "partly v1" banner on the rest with an issue for
+  the rewrite. Smaller diff; leaves known-wrong text published.</li>
+<li><strong>(c)</strong> Banner and issue only; touch nothing but the <code>exec</code> line.</li>
+<li><strong>other:</strong></li>
+</ul>
+<p><strong>Decision:</strong> 2026-12-04, (a). All six v1 passages and the <code>exec</code> recommendation are fixed in
+this pull request.</p>
+<h3 id="oq9-what-is-released-and-under-which-label">OQ9: What is released, and under which label?</h3>
+<p>No binary change: templates, values, tests and documents.</p>
+<ul>
+<li><strong>(a)</strong> ✅ recommended: chart <code>version</code> 2.2.0, <code>appVersion</code> stays
+  2.1.0, pull request labelled <code>dont-release</code>. The chart job publishes
+  on every merge, so 2.2.0 ships without a binary tag. No
+  <code>ui/CHANGELOG.yaml</code> entry, because <code>appVersion</code> does not move. Ends
+  the "chart tracks the app" pairing kept since 2.0.0.</li>
+<li><strong>(b)</strong> Label <code>minor</code>: tag <code>v2.2.0</code>, chart and <code>appVersion</code> both
+  2.2.0, a <code>ui/CHANGELOG.yaml</code> entry tagged <code>new</code> + <code>chart</code>. Keeps
+  one number for operators; cuts a binary identical to 2.1.0.</li>
+<li><strong>(c)</strong> Chart <code>version</code> 2.1.1 with <code>dont-release</code>. Says the app did
+  not change; under-states a new feature as a patch.</li>
+<li><strong>other:</strong></li>
+</ul>
+<p><strong>Decision:</strong> 2026-12-04, (a). Chart <code>version</code> 2.2.0, <code>appVersion</code> stays 2.1.0, label
+<code>dont-release</code>, no <code>ui/CHANGELOG.yaml</code> entry.</p>
+<h3 id="oq10-how-does-the-integration-test-get-the-jobs-script">OQ10: How does the integration test get the Job's script?</h3>
+<ul>
+<li><strong>(a)</strong> ✅ recommended: it runs <code>helm template</code> at test time and
+  executes the rendered script in the Job's image. The test covers the
+  artifact that ships; the cost is <code>helm</code> in the <code>test-integration</code>
+  job and on the developer's path (mise already pins it).</li>
+<li><strong>(b)</strong> A make target renders the SQL to a committed file with a
+  drift gate, and the Go test reads the file. No helm in the Go test;
+  one more generated file and gate, and the shell wrapper around the
+  SQL goes untested.</li>
+<li><strong>(c)</strong> A shell script under <code>scripts/</code> with its own make target and
+  CI job, using <code>docker run</code>. No Go; a second integration harness
+  beside testcontainers.</li>
+<li><strong>other:</strong></li>
+</ul>
+<p><strong>Decision:</strong> 2026-12-04, (a). The test runs <code>helm template</code> and executes the rendered script
+in the Job's image.</p>
+<h3 id="oq11-does-this-need-a-design-document-first">OQ11: Does this need a DESIGN document first?</h3>
+<ul>
+<li><strong>(a)</strong> ✅ recommended: no. The brief fixes the shape, the change is
+  one opt-in template, and this plan's audit and decisions section
+  carry what a design would.</li>
+<li><strong>(b)</strong> A short DESIGN (the role model on external, the Argo CD
+  once-per-change mechanism) accepted before the work starts, in its
+  own <code>dont-release</code> pull request.</li>
+<li><strong>other:</strong></li>
+</ul>
+<p><strong>Decision:</strong> 2026-12-04, (a). No DESIGN document.</p>
+<!--docz:dependencies:end-->
+
+<!--docz:references:start-->
+<h2 id="references">References</h2>
+<ul>
+<li><a href="../../design/0032-evaluation-and-remediation-workflows-change-driven-remediation/">DESIGN-0032</a>
+  D8, D31: the controls database roles.</li>
+<li><a href="../../investigation/0022-controls-designs-against-the-v2-code-github-and-temporal/">INV-0022</a>
+  spike 6: why the migrate Job connects as a non-superuser owner.</li>
+<li><a href="../../operations/aws/">Running repo-guardian on AWS</a> § Database
+  users, § Connection pooling.</li>
+<li><a href="../../operations/v2-onboarding/">Turning on repo-guardian v2</a>
+  § Controls database roles.</li>
+<li><a href="../../operations/rds-terraform-variables/">External Postgres on RDS — Terraform variable reference</a>.</li>
+<li><a href="https://github.com/donaldgifford/repo-guardian/blob/main/charts/repo-guardian/templates/store-postgres-roles.yaml"><code>store-postgres-roles.yaml</code></a>
+  and
+  <a href="https://github.com/donaldgifford/repo-guardian/blob/main/charts/repo-guardian/templates/_helpers.tpl"><code>_helpers.tpl</code></a>
+  (<code>controlsRolesSQL</code>, <code>argoHook</code>, <code>pgWaitScript</code>): the baked Job this
+  reuses.</li>
+<li><a href="https://github.com/donaldgifford/repo-guardian/blob/main/internal/store/postgres/migrations_controls/00001_core.sql"><code>00001_core.sql</code></a>
+  and
+  <a href="https://github.com/donaldgifford/repo-guardian/blob/main/internal/store/postgres/migrations_controls/00009_role_schema_grants.sql"><code>00009_role_schema_grants.sql</code></a>:
+  the grants that fix the role names.</li>
+<li><a href="https://github.com/donaldgifford/repo-guardian/blob/main/CLAUDE.md"><code>CLAUDE.md</code></a>
+  § Release: "Chart hooks under Argo CD", "Chart template namespace
+  stamping".</li>
+</ul>
+<!--docz:references:end-->
+
+
+
+
+
+
+
+  
+  
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": [], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.c21346df.min.js"></script>
+      
+    
+  </body>
+</html>

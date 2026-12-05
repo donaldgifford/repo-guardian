@@ -1,16 +1,17 @@
-.git
-.github
-.claude
-build
-docs
-*.md
-Makefile
-.golangci.yml
-.goreleaser.yml
-docker-bake.hcl
-compose.yaml
-.env
-.env.example
-mise.toml
-coverage.out
-ui
+# An allowlist: the build context is exactly what `go build
+# ./cmd/repo-guardian` reads. Everything else (docs, charts, examples,
+# tools/, ui/, local binaries, .env and *.pem keys) stays out, so editing
+# it never invalidates the build step and no secret can reach a layer.
+#
+# A new top-level directory that the binary imports or embeds must be
+# added here, or the image build fails on the missing package.
+*
+!go.mod
+!go.sum
+!cmd
+!internal
+!api
+
+# Tests and their fixtures are not compiled into the binary.
+**/*_test.go
+**/testdata

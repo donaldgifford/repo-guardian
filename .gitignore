@@ -48,6 +48,7 @@ dist/
 
 # Donald loop / Claude Code session-local state
 .claude/*.local.md
+.claude/worktrees/
 
 # Keys and certs
 *.pem

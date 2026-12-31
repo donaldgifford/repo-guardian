@@ -325,38 +325,57 @@ list is derived in 4.1, not taken from these numbers.
 <!--docz:tasks:start-->
 #### Tasks
 
-- [ ] 4.1 List the parts the app imports: every distinct
+- [x] 4.1 List the parts the app imports: every distinct
       `@donaldgifford/design-system/(components|blocks|shell)/<name>`
       under `ui/web/src` and `ui/web/testing`.
-- [ ] 4.2 Rewrite `ui/web/src/index.css`:
+- [x] 4.2 Rewrite `ui/web/src/index.css`:
       `@import "@donaldgifford/design-system/fonts.css";`,
       `@import "@donaldgifford/design-system/core.css" source(none);`,
       `@source "./";`, then one
       `@import "@donaldgifford/design-system/parts/<kind>/<name>.css";`
       per part from 4.1, sorted.
-- [ ] 4.3 Check `@source "./"` resolves to `ui/web/src` under the
+- [x] 4.3 Check `@source "./"` resolves to `ui/web/src` under the
       Vite config (`web/vite.config.ts`), and that it covers every
       directory holding class names (`web/src` only; `web/testing` and
       `web/index.html` if either carries utilities).
-- [ ] 4.4 Put a comment at the top of `index.css` saying a newly
+- [x] 4.4 Put a comment at the top of `index.css` saying a newly
       imported package part needs its stylesheet line here, and that a
       missing one shows as an unstyled part with no error. There is no
       automated check (OQ4).
-- [ ] 4.5 `bun run build`; record JS and CSS sizes. The CSS must be
+- [x] 4.5 `bun run build`; record JS and CSS sizes. The CSS must be
       below Phase 1's 111.47 kB.
-- [ ] 4.6 Compare the built CSS with Phase 3's for lost rules: every
+- [x] 4.6 Compare the built CSS with Phase 3's for lost rules: every
       selector the Phase 3 build emitted for a class the app or an
       imported part uses must still be there. A class used only inside
       a package file the app never imports is expected to go.
-- [ ] 4.7 Run `make test-ui-e2e` and `make test-ui-e2e-visual`. The
+- [x] 4.7 Run `make test-ui-e2e` and `make test-ui-e2e-visual`. The
       screenshots from Phase 3 must pass unchanged: this phase changes
       which CSS is emitted, never how a rendered part looks.
-- [ ] 4.8 Exercise by hand what the screenshots do not cover: a
+- [x] 4.8 Exercise by hand what the screenshots do not cover: a
       popover, a dropdown menu, the command palette, a drawer, the
       mobile sidebar sheet, hover and pressed states, dark theme if the
       app exposes it. A missing stylesheet shows as an unstyled part.
-- [ ] 4.9 Check fonts still load from the app's origin
+- [x] 4.9 Check fonts still load from the app's origin
       (`check:dist`'s CSP check, and the network panel).
+
+Results, 2026-12-31:
+
+- **4.1:** 36 parts, each with a stylesheet under `parts/`.
+- **4.5:** JS 1,189.56 kB (361.97 kB gzip), CSS 85.85 kB (15.51 kB
+  gzip). The CSS is 25.6 kB below Phase 1 and 17.3 kB below 0.3.2.
+- **4.6:** 1,055 class selectors before, 793 after, none gained. None
+  of the 262 lost occurs in `web/src` or in a package file named by an
+  imported part's stylesheet.
+- **4.8:** done as a comparison instead of by eye. A temporary spec
+  (not committed) rendered 20 screens with `globals.css` and again with
+  the new entry, at `maxDiffPixelRatio: 0`: nine pages outside
+  `visual.spec.ts`, the org scope and add-filter popovers, the account
+  menu, the palette, both drawers, a repository, the collapsed rail, a
+  hovered row with keyboard focus, the mobile sidebar sheet and the
+  mobile status page. All 20 were identical. The app has one theme
+  (`<html class="dark">`), so there is no second theme to check.
+- **4.9:** `check:dist` passes; every font URL in the built CSS is
+  under `/assets/`.
 <!--docz:tasks:end-->
 
 <!--docz:criteria:start-->

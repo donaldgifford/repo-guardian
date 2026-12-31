@@ -17,7 +17,7 @@ import { Button } from "@donaldgifford/design-system/components/button";
 import { Panel } from "../components/Panel";
 import { DataTable, type DataTableColumn } from "@donaldgifford/design-system/blocks/data-table";
 import { DetailsGrid } from "@donaldgifford/design-system/blocks/details-grid";
-import { SearchTabs } from "../components/SegmentedTabs";
+import { SearchTabs } from "../components/SearchTabs";
 import type { CsvColumns } from "@donaldgifford/design-system/lib/csv";
 import { useDebounced } from "../lib/hooks";
 import { humanize } from "../lib/format";

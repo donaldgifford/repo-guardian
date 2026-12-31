@@ -15,7 +15,7 @@ import { Time } from "@donaldgifford/design-system/blocks/time";
 import { Badge } from "@donaldgifford/design-system/components/badge";
 import { Panel } from "../components/Panel";
 import { DataTable, type DataTableColumn } from "@donaldgifford/design-system/blocks/data-table";
-import { Tabs } from "../components/SegmentedTabs";
+import { SegmentedControl } from "@donaldgifford/design-system/blocks/segmented-control";
 import type { CsvColumns } from "@donaldgifford/design-system/lib/csv";
 import { humanize } from "../lib/format";
 import { patchSearch } from "../lib/search";
@@ -198,7 +198,7 @@ export function FindingsView() {
           <Panel className="flex flex-wrap items-center gap-2 px-3.5 py-2.5">
             <FilterChips values={filterValues} onChange={patch} options={{ controls: (controls.data?.items ?? []).map((c) => c.id), rules: controlRules(items ?? [], search.control), orgs: (orgs.data?.items ?? []).map((o) => o.org) }} remediation={remediation} />
             <span className="flex-1" />
-            <Tabs label="Sort" options={sortOptions(remediation)} value={sort} onChange={(next) => patch({ sort: next === defaultSort ? undefined : next })} />
+            <SegmentedControl label="Sort" options={sortOptions(remediation)} value={sort} onValueChange={(next) => patch({ sort: next === defaultSort ? undefined : next })} />
           </Panel>
           <Panel bodyClassName="p-0" title="Findings" subtitle={total !== undefined ? `${(items ?? []).length.toLocaleString()} loaded of ${total.toLocaleString()}` : undefined}>
             {!items ? (

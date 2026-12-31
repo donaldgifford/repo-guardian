@@ -249,12 +249,12 @@ and OQ1 and OQ2 decided to take their look and update the mockup.
 <!--docz:tasks:start-->
 #### Tasks
 
-- [ ] 3.1 `SegmentedTabs.tsx`: delete local `Tabs` and `TabOption`;
+- [x] 3.1 `SegmentedTabs.tsx`: delete local `Tabs` and `TabOption`;
       `SearchTabs` renders `SegmentedControl` and takes
       `SegmentOption`. Rename the file `SearchTabs.tsx`, and rewrite
       its `// Local, not in the design system:` block to say what is
       left: the binding to a TanStack Router search param.
-- [ ] 3.2 Move the two direct users of local `Tabs` to
+- [x] 3.2 Move the two direct users of local `Tabs` to
       `SegmentedControl` (`onChange` becomes `onValueChange`).
 - [ ] 3.3 Delete `components/OptionRows.tsx`; its two users
       (`page/OrgScope.tsx`, `filters/FilterChips.tsx`) import

@@ -276,9 +276,15 @@ and OQ1 and OQ2 decided to take their look and update the mockup.
       mark and the `accent` hover are new colour pairs.
 - [x] 3.9 Update `ui/design/repo-guardian-mockup.html` for the option
       rows' check mark and the loading line's dot (OQ2 (a)).
-- [ ] 3.10 Regenerate the screenshots with
+- [x] 3.10 Regenerate the screenshots with
       `make test-ui-e2e-update-snapshots` (the pinned Playwright
       image), and review each changed image before committing it.
+      Done 2026-12-31 as a comparison, with nothing regenerated:
+      `make test-ui-e2e-visual` passes against the committed
+      screenshots after tasks 3.1 to 3.8. The four pages are captured
+      loaded and with no popover open, so they show neither a loading
+      line nor an option row, and the segmented control's markup is
+      unchanged.
 - [ ] 3.11 `CLAUDE.md` and `ui/README.md`: the list of local files that
       stay local loses `SegmentedTabs`, `OptionRows` and `common`, and
       gains `SearchTabs`.

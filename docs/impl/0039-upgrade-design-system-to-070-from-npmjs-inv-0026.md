@@ -182,7 +182,7 @@ names a token.
 <!--docz:tasks:start-->
 #### Tasks
 
-- [ ] 2.1 `Makefile`: delete the `UI_NPM_TOKEN` definition and its
+- [x] 2.1 `Makefile`: delete the `UI_NPM_TOKEN` definition and its
       comment; `ui-install` becomes `cd ui && bun install
       --frozen-lockfile`; `docker-build-ui` calls `docker buildx bake`
       without the prefix.

@@ -358,6 +358,8 @@ list is derived in 4.1, not taken from these numbers.
 - [x] 4.9 Check fonts still load from the app's origin
       (`check:dist`'s CSP check, and the network panel).
 
+<!--docz:tasks:end-->
+
 Results, 2026-12-31:
 
 - **4.1:** 36 parts, each with a stylesheet under `parts/`.
@@ -376,7 +378,6 @@ Results, 2026-12-31:
   (`<html class="dark">`), so there is no second theme to check.
 - **4.9:** `check:dist` passes; every font URL in the built CSS is
   under `/assets/`.
-<!--docz:tasks:end-->
 
 <!--docz:criteria:start-->
 #### Success Criteria

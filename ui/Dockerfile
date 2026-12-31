@@ -11,7 +11,7 @@ WORKDIR /src
 # only this stage needs the registry token. It arrives as a build secret
 # (bake: id=NPM_TOKEN) and lives in this RUN's environment only: never in
 # a layer, an ARG or the .npmrc, which holds just the ${NPM_TOKEN} reference.
-COPY package.json bun.lock .npmrc ./
+COPY package.json bun.lock ./
 RUN --mount=type=secret,id=NPM_TOKEN \
     NPM_TOKEN="$(cat /run/secrets/NPM_TOKEN)" bun install --frozen-lockfile
 COPY . .

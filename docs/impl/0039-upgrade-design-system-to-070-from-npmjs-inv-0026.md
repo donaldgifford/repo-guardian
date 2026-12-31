@@ -136,9 +136,9 @@ result can be compared with INV-0026's trial.
 
 - [x] 1.1 In the plan's worktree, replace the `ui/node_modules` symlink
       with a real directory (see Working copy).
-- [ ] 1.2 Delete `ui/.npmrc`. It holds only the scoped registry line,
+- [x] 1.2 Delete `ui/.npmrc`. It holds only the scoped registry line,
       the `_authToken` line and a comment about them.
-- [ ] 1.3 `ui/Dockerfile` copies the file (`COPY package.json bun.lock
+- [x] 1.3 `ui/Dockerfile` copies the file (`COPY package.json bun.lock
       .npmrc ./`): drop `.npmrc` from that line, or the image build
       fails on a missing file. Confirm nothing else reads it
       (`ui/.dockerignore`, `docker-bake.hcl`, the workflows).

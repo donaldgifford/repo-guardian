@@ -1,6 +1,6 @@
 import type { Schemas } from "../api/client";
 import { usePolicies } from "../api/queries";
-import { Loading } from "../components/common";
+import { InlineLoading } from "@donaldgifford/design-system/blocks/inline-state";
 import { PageHeader } from "../components/page/PageHeader";
 import { Time } from "@donaldgifford/design-system/blocks/time";
 import { Badge } from "@donaldgifford/design-system/components/badge";
@@ -14,7 +14,7 @@ import { DetailsGrid } from "@donaldgifford/design-system/blocks/details-grid";
 export function PolicyView() {
   const policies = usePolicies();
   if (!policies.data) {
-    return <Loading />;
+    return <InlineLoading className="p-0" />;
   }
   const p = policies.data;
   return (

@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import type { Schemas } from "../../api/client";
 import { useRepository, useRepositoryControls, useRepositoryEvaluations, useRepositoryEvents, useUIConfig } from "../../api/queries";
 import { RemediationBadge, RuleStatusBadge, StatusBadge } from "../../components/badges";
-import { Loading } from "../../components/common";
+import { InlineLoading } from "@donaldgifford/design-system/blocks/inline-state";
 import { GatedPanel } from "../../components/GatedPanel";
 import { BucketBadge, EvidenceText, ExternalLink } from "../../components/posture";
 import { Time } from "@donaldgifford/design-system/blocks/time";
@@ -147,7 +147,7 @@ export function FindingDrawer({ open, inline, onClose, returnFocusTo }: FindingD
       ) : missing ? (
         <p className="text-sm text-muted-foreground">This finding is not visible: the repository is outside your orgs or the control is no longer assigned.</p>
       ) : (
-        <Loading />
+        <InlineLoading className="p-0" />
       )}
     </DetailPanel>
   );
@@ -225,7 +225,7 @@ function FindingBody({ repositoryId, control: c }: { repositoryId: number; contr
       ) : null}
       <DetailSection title="Timeline">
         {!events.data ? (
-          <Loading />
+          <InlineLoading className="p-0" />
         ) : timeline.length === 0 ? (
           <p className="text-xs text-muted-foreground">No events yet.</p>
         ) : (
@@ -241,7 +241,7 @@ function FindingBody({ repositoryId, control: c }: { repositoryId: number; contr
       </DetailSection>
       <DetailSection title="Last evaluations">
         {!evaluations.data ? (
-          <Loading />
+          <InlineLoading className="p-0" />
         ) : recent.length === 0 ? (
           <p className="text-xs text-muted-foreground">No evaluation yet.</p>
         ) : (

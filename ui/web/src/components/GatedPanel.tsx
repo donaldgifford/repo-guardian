@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { useRemediationEnabled } from "../api/queries";
-import { Loading } from "./common";
+import { InlineLoading } from "@donaldgifford/design-system/blocks/inline-state";
 
 // NOT_ENABLED is the one sentence every gated panel shows without the
 // Remediation App (DESIGN-0037 §Gated panels).
@@ -26,7 +26,7 @@ export function GatedPanel({ isEmpty, empty, children, className }: { isEmpty: b
   const state = gatedContent(useRemediationEnabled(), isEmpty);
   switch (state) {
     case "loading":
-      return <Loading />;
+      return <InlineLoading className="p-0" />;
     case "not_enabled":
       return (
         <p className={className ?? "text-sm text-muted-foreground"} data-gated="not_enabled">

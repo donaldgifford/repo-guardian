@@ -6,7 +6,7 @@ import { pageItems, useComplianceHistory, useControl, useControls, useResults } 
 import { BarList, type BarListItem } from "@donaldgifford/design-system/blocks/bar-list";
 import { TrendChart, trendTable } from "@donaldgifford/design-system/blocks/trend-chart";
 import { ChartCard } from "@donaldgifford/design-system/blocks/chart-card";
-import { Empty, Loading } from "../components/common";
+import { InlineEmpty, InlineLoading } from "@donaldgifford/design-system/blocks/inline-state";
 import { ExportButton } from "@donaldgifford/design-system/blocks/export-button";
 import { OrgScope, useOrgScope } from "../components/page/OrgScope";
 import { PageHeader } from "../components/page/PageHeader";
@@ -42,7 +42,7 @@ export function ControlsView() {
         actions={<OrgScope />}
       />
       <Panel bodyClassName="p-0" title="Controls" right={<ExportButton name="controls" filename="repo-guardian-controls" filter={{ org }} columns={controlsCsv} rows={controls.data?.items} />}>
-        {controls.data ? <DataTable sortable={false} bare columns={controlColumns} data={controls.data.items} getRowId={(c) => c.id} empty="No control is assigned yet." label="Controls" /> : <Loading />}
+        {controls.data ? <DataTable sortable={false} bare columns={controlColumns} data={controls.data.items} getRowId={(c) => c.id} empty="No control is assigned yet." label="Controls" /> : <InlineLoading />}
       </Panel>
     </>
   );
@@ -76,7 +76,7 @@ export function ControlView() {
   const findings = useResults({ bucket: "non_compliant", control: id, sort: "since_asc", ...scoped });
   const series = useMemo(() => historySeries(history.data?.items ?? []), [history.data]);
   if (!control.data) {
-    return <Loading />;
+    return <InlineLoading className="p-0" />;
   }
   const c = control.data;
   // GET /controls/{id} takes no org: the by-org table and the posture
@@ -127,7 +127,7 @@ export function ControlView() {
               }
               table={trendTable(series, "compliance %", { head: "Snapshot", noun: "snapshots" })}
             >
-              {history.data ? <TrendChart points={series} series="compliance %" rangeDays={days} height={180} label={`${c.id} compliance over time`} /> : <Loading />}
+              {history.data ? <TrendChart points={series} series="compliance %" rangeDays={days} height={180} label={`${c.id} compliance over time`} /> : <InlineLoading className="p-0" />}
             </ChartCard>
             <Panel
               title="By org"
@@ -144,9 +144,9 @@ export function ControlView() {
           <div className="space-y-4">
             <Panel title="Top failing rules" subtitle={total > rows.length ? `Findings by failing rule over the ${rows.length} oldest of ${total.toLocaleString()}. A row filters the findings page.` : "Findings by failing rule. A row filters the findings page."}>
               {!findings.data ? (
-                <Loading />
+                <InlineLoading className="p-0" />
               ) : rows.length === 0 ? (
-                <Empty>No findings in scope.</Empty>
+                <InlineEmpty className="p-0">No findings in scope.</InlineEmpty>
               ) : (
                 <BarList
                   label={`${c.id} findings by failing rule`}
@@ -163,9 +163,9 @@ export function ControlView() {
             </Panel>
             <Panel title="Oldest findings" subtitle="Longest failing first; a row opens the finding." bodyClassName="p-0">
               {!findings.data ? (
-                <Loading />
+                <InlineLoading />
               ) : oldest.length === 0 ? (
-                <Empty>No findings in scope.</Empty>
+                <InlineEmpty>No findings in scope.</InlineEmpty>
               ) : (
                 <ul className="divide-y divide-border text-[13px]" aria-label="Oldest findings">
                   {oldest.map((f) => (

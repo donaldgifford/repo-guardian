@@ -4,7 +4,7 @@ import { useRef } from "react";
 import type { Schemas } from "../api/client";
 import { exportCap, fetchAllResults, pageItems, type ResultsFilter, useControls, useOrgs, useRemediationEnabled, useResults } from "../api/queries";
 import { RemediationBadge } from "../components/badges";
-import { Empty, Loading } from "../components/common";
+import { InlineEmpty, InlineLoading } from "@donaldgifford/design-system/blocks/inline-state";
 import { ExportButton } from "@donaldgifford/design-system/blocks/export-button";
 import { FilterChips, type FilterValues } from "../components/filters";
 import { NOT_ENABLED } from "../components/GatedPanel";
@@ -202,9 +202,9 @@ export function FindingsView() {
           </Panel>
           <Panel bodyClassName="p-0" title="Findings" subtitle={total !== undefined ? `${(items ?? []).length.toLocaleString()} loaded of ${total.toLocaleString()}` : undefined}>
             {!items ? (
-              <Loading />
+              <InlineLoading />
             ) : items.length === 0 ? (
-              <Empty>No findings match.</Empty>
+              <InlineEmpty>No findings match.</InlineEmpty>
             ) : (
               <>
                 <DataTable manual bare columns={columns} data={items} getRowId={findingKey} selectedId={open} onRowClick={(r) => openFinding(findingKey(r))} compact={inline} label="Findings" />

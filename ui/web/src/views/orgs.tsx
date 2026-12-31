@@ -5,7 +5,7 @@ import type { Schemas } from "../api/client";
 import { pageItems, useComplianceHistory, useOpenPullRequests, useOrg, useOrgs, useRemediationEnabled, useRepositories } from "../api/queries";
 import { TrendChart, trendTable } from "@donaldgifford/design-system/blocks/trend-chart";
 import { ChartCard } from "@donaldgifford/design-system/blocks/chart-card";
-import { Empty, Loading } from "../components/common";
+import { InlineEmpty, InlineLoading } from "@donaldgifford/design-system/blocks/inline-state";
 import { ExportButton } from "@donaldgifford/design-system/blocks/export-button";
 import { GatedPanel, NOT_ENABLED } from "../components/GatedPanel";
 import { OrgScope, useOrgScope } from "../components/page/OrgScope";
@@ -147,7 +147,7 @@ export function OrgsView() {
           ) : null}
         </div>
         {!orgs.data ? (
-          <Loading />
+          <InlineLoading className="p-0" />
         ) : tab === "pr" ? (
           <PRActivity orgs={visible} />
         ) : tab === "parked" ? (
@@ -296,8 +296,8 @@ function PRActivity({ orgs }: { orgs: readonly Schemas["OrgSummary"][] }) {
   const prs = useOpenPullRequests(undefined, remediation === true);
   const rows = prActivity(orgs, prs.data?.rows ?? []);
   return (
-    <GatedPanel isEmpty={prs.data !== undefined && prs.data.rows.length === 0} empty={<Empty>No open pull requests.</Empty>}>
-      {prs.data ? <DataTable sortable={false} bare columns={prColumns} data={rows} getRowId={(r) => r.org} empty="No org is visible to you." label="PR activity" /> : <Loading />}
+    <GatedPanel isEmpty={prs.data !== undefined && prs.data.rows.length === 0} empty={<InlineEmpty className="p-0">No open pull requests.</InlineEmpty>}>
+      {prs.data ? <DataTable sortable={false} bare columns={prColumns} data={rows} getRowId={(r) => r.org} empty="No org is visible to you." label="PR activity" /> : <InlineLoading className="p-0" />}
     </GatedPanel>
   );
 }
@@ -313,7 +313,7 @@ export function OrgView() {
   const history = useComplianceHistory({ days, aggregate: "org", org });
   const series = useMemo(() => historySeries(history.data?.items ?? []), [history.data]);
   if (!detail.data) {
-    return <Loading />;
+    return <InlineLoading className="p-0" />;
   }
   const o = detail.data;
   return (
@@ -350,7 +350,7 @@ export function OrgView() {
           }
           table={trendTable(series, "compliance %", { head: "Snapshot", noun: "snapshots" })}
         >
-          {history.data ? <TrendChart points={series} series="compliance %" rangeDays={days} height={180} label={`${o.org} compliance over time`} /> : <Loading />}
+          {history.data ? <TrendChart points={series} series="compliance %" rangeDays={days} height={180} label={`${o.org} compliance over time`} /> : <InlineLoading className="p-0" />}
         </ChartCard>
         <div className="grid gap-4 lg:grid-cols-3">
           <Panel

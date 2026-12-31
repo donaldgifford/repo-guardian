@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { Schemas } from "../api/client";
 import { pageItems, useEvaluate, useEvaluateUnsupported, useRemediationEnabled, useRepositories, useRepository, useRepositoryControls, useRepositoryEvaluations, useRepositoryEvents, useUIConfig } from "../api/queries";
 import { HoldBadge, RemediationBadge, RuleStatusBadge, StatusBadge } from "../components/badges";
-import { Loading } from "../components/common";
+import { InlineLoading } from "@donaldgifford/design-system/blocks/inline-state";
 import { ExportButton } from "@donaldgifford/design-system/blocks/export-button";
 import { NOT_ENABLED } from "../components/GatedPanel";
 import { LoadMore } from "@donaldgifford/design-system/blocks/load-more";
@@ -104,7 +104,7 @@ export function RepositoriesView() {
             <LoadMore loaded={items.length} hasMore={repos.hasNextPage} loading={repos.isFetchingNextPage} onMore={() => void repos.fetchNextPage()} noun="repositories" />
           </>
         ) : (
-          <Loading />
+          <InlineLoading />
         )}
       </Panel>
     </>
@@ -156,7 +156,7 @@ export function RepositoryView() {
   const named = detail.data?.repository;
   useCrumbLabel(id, named ? `${named.org}/${named.name}` : undefined);
   if (!detail.data) {
-    return <Loading />;
+    return <InlineLoading className="p-0" />;
   }
   const r = detail.data.repository;
   const href = config.data ? `https://${config.data.github_host}/${r.org}/${r.name}` : undefined;
@@ -238,7 +238,7 @@ function Facts({ repository: r }: { repository: Schemas["Repository"] }) {
 
 function Controls({ id }: { id: number }) {
   const controls = useRepositoryControls(id);
-  if (!controls.data) return <Loading />;
+  if (!controls.data) return <InlineLoading className="p-0" />;
   if (controls.data.items.length === 0) {
     return <p className="text-sm text-muted-foreground">No control is assigned to this repository.</p>;
   }
@@ -348,7 +348,7 @@ function Evaluations({ id }: { id: number }) {
   const evaluations = useRepositoryEvaluations(id);
   return (
     <Panel title="Evaluation log" subtitle="The last 20 evaluations, newest first." bodyClassName="p-0" right={<ExportButton name="evaluations" filename="repo-guardian-evaluations" filter={{ repository: id }} columns={evaluationsCsv} rows={evaluations.data?.items} />}>
-      {evaluations.data ? <DataTable sortable={false} bare columns={evaluationColumns} data={evaluations.data.items} getRowId={(e) => String(e.id)} empty="No evaluation yet." label="Evaluation log" /> : <Loading />}
+      {evaluations.data ? <DataTable sortable={false} bare columns={evaluationColumns} data={evaluations.data.items} getRowId={(e) => String(e.id)} empty="No evaluation yet." label="Evaluation log" /> : <InlineLoading />}
     </Panel>
   );
 }
@@ -396,7 +396,7 @@ function Events({ id }: { id: number }) {
   const events = useRepositoryEvents(id);
   return (
     <Panel title="Events" subtitle="Result changes and repository events, newest first." bodyClassName="p-0" right={<ExportButton name="events" filename="repo-guardian-events" filter={{ repository: id }} columns={eventsCsv} rows={events.data?.items} />}>
-      {events.data ? <DataTable sortable={false} bare columns={eventColumns} data={events.data.items} getRowId={(e) => `${e.source}/${e.id}`} empty="No events yet." label="Events" /> : <Loading />}
+      {events.data ? <DataTable sortable={false} bare columns={eventColumns} data={events.data.items} getRowId={(e) => `${e.source}/${e.id}`} empty="No events yet." label="Events" /> : <InlineLoading />}
     </Panel>
   );
 }

@@ -6,7 +6,7 @@ import { patchSearch } from "../../lib/search";
 import { orgCountLabel, visibleOrgs } from "../../lib/viewmodel";
 import { Button } from "@donaldgifford/design-system/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@donaldgifford/design-system/components/popover";
-import { PopoverHeading, PopoverItem } from "../OptionRows";
+import { OptionHeading, OptionItem } from "@donaldgifford/design-system/blocks/option-rows";
 
 // useOrgScope is the org in scope from `?org=`, or undefined for every
 // visible org.
@@ -44,16 +44,16 @@ export function OrgScope() {
         }
       />
       <PopoverContent aria-label="Org scope" className="w-auto min-w-[200px] gap-0 p-1.5 text-[13px]" align="start" sideOffset={6}>
-        <PopoverHeading>Scope</PopoverHeading>
-        <PopoverItem current={!scope} onClick={() => choose(undefined)}>
+        <OptionHeading>Scope</OptionHeading>
+        <OptionItem current={!scope} onClick={() => choose(undefined)}>
           {all}
-        </PopoverItem>
+        </OptionItem>
         {options.map((o) => {
           const n = tracked.get(o);
           return (
-            <PopoverItem key={o} current={scope === o} onClick={() => choose(o)} {...(n === undefined ? {} : { detail: `${n.toLocaleString()} tracked` })}>
+            <OptionItem key={o} current={scope === o} onClick={() => choose(o)} {...(n === undefined ? {} : { detail: `${n.toLocaleString()} tracked` })}>
               <span className="font-mono">{o}</span>
-            </PopoverItem>
+            </OptionItem>
           );
         })}
       </PopoverContent>

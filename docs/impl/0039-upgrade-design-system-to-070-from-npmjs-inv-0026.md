@@ -256,12 +256,12 @@ and OQ1 and OQ2 decided to take their look and update the mockup.
       left: the binding to a TanStack Router search param.
 - [x] 3.2 Move the two direct users of local `Tabs` to
       `SegmentedControl` (`onChange` becomes `onValueChange`).
-- [ ] 3.3 Delete `components/OptionRows.tsx`; its two users
+- [x] 3.3 Delete `components/OptionRows.tsx`; its two users
       (`page/OrgScope.tsx`, `filters/FilterChips.tsx`) import
       `OptionHeading`, `OptionItem` and `OptionSeparator`.
-- [ ] 3.4 Delete `components/common.tsx`; its twelve users import
+- [x] 3.4 Delete `components/common.tsx`; its twelve users import
       `InlineLoading` and `InlineEmpty`.
-- [ ] 3.5 At each of the twelve sites, check the new padding against
+- [x] 3.5 At each of the twelve sites, check the new padding against
       the container. Where the line sat in a padded panel, pass
       `className="p-0"` rather than doubling the padding; do not
       restyle the package part beyond spacing.

@@ -271,7 +271,7 @@ and OQ1 and OQ2 decided to take their look and update the mockup.
       now matches two status regions.
 - [x] 3.7 Update the unit tests that import the deleted files, and any
       that assert the old class names or `aria-current` on a muted row.
-- [ ] 3.8 Run the axe audits (`e2e/a11y.spec.ts`), in particular the
+- [x] 3.8 Run the axe audits (`e2e/a11y.spec.ts`), in particular the
       open org-scope popover and a filter chip's popover: the check
       mark and the `accent` hover are new colour pairs.
 - [ ] 3.9 Update `ui/design/repo-guardian-mockup.html` for the option

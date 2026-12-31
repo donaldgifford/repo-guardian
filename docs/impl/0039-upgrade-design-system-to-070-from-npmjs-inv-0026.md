@@ -148,13 +148,14 @@ result can be compared with INV-0026's trial.
       `ui/bun.lock` diff is the two entries INV-0026 Observation 1
       describes: the version, and the package entry with a `sha512`
       integrity and no `npm.pkg.github.com` URL.
-- [ ] 1.6 Run `bun install --frozen-lockfile` from a clean
+- [x] 1.6 Run `bun install --frozen-lockfile` from a clean
       `node_modules` with `NPM_TOKEN` unset, to prove the committed
       lockfile installs as CI will.
-- [ ] 1.7 Run `bun run typecheck`, `lint`, `test`, `build`,
+- [x] 1.7 Run `bun run typecheck`, `lint`, `test`, `build`,
       `check:dist` and `check:tokens` in `ui/`.
-- [ ] 1.8 Record the build's JS and CSS sizes. Expected from INV-0026:
+- [x] 1.8 Record the build's JS and CSS sizes. Expected from INV-0026:
       1,188.26 kB JS (361.83 kB gzip), 111.47 kB CSS (19.18 kB gzip).
+      Recorded 2026-12-31: exactly those four numbers.
 <!--docz:tasks:end-->
 
 <!--docz:criteria:start-->

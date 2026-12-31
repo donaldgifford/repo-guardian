@@ -207,13 +207,13 @@ names a token.
 - [x] 2.8 `renovate.json5`: keep the package's rule (own pull request,
       never grouped, never automerged). Confirm no `hostRules` or
       `npmrc` entry names GitHub Packages.
-- [ ] 2.9 Run `env -u NPM_TOKEN make ui-install` and
+- [x] 2.9 Run `env -u NPM_TOKEN make ui-install` and
       `env -u NPM_TOKEN make docker-build-ui`. The Makefile used to fall
       back to `gh auth token`, so also confirm neither target calls
       `gh` any more.
-- [ ] 2.10 Run `actionlint` on the two edited workflows (there is no
+- [x] 2.10 Run `actionlint` on the two edited workflows (there is no
       make target for it).
-- [ ] 2.11 `grep -rn 'NPM_TOKEN\|npm.pkg.github.com\|GH_PACKAGES_READ_TOKEN'`
+- [x] 2.11 `grep -rn 'NPM_TOKEN\|npm.pkg.github.com\|GH_PACKAGES_READ_TOKEN'`
       over the repository, excluding `docs/` and `CHANGELOG.md`: the
       only hits left are the documentation Phase 5 rewrites.
 <!--docz:tasks:end-->

@@ -201,10 +201,10 @@ names a token.
       the image push needs.
 - [x] 2.6 `ecr.yml` has no UI image job, so it needs no edit. Check
       that is still true when the work starts.
-- [ ] 2.7 `.github/dependabot.yml`: remove the `registries:` block, the
+- [x] 2.7 `.github/dependabot.yml`: remove the `registries:` block, the
       `registries:` key under the `bun` ecosystem, and the comment
       about `GH_PACKAGES_READ_TOKEN`.
-- [ ] 2.8 `renovate.json5`: keep the package's rule (own pull request,
+- [x] 2.8 `renovate.json5`: keep the package's rule (own pull request,
       never grouped, never automerged). Confirm no `hostRules` or
       `npmrc` entry names GitHub Packages.
 - [ ] 2.9 Run `env -u NPM_TOKEN make ui-install` and

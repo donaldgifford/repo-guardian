@@ -91,6 +91,7 @@ nav:
         - 'IMPL-0036: Supply-chain hardening (DESIGN-0038 Part D tiers 2-3)': impl/0036-supply-chain-hardening-design-0038-part-d-tiers-2-3.md
         - 'IMPL-0037: Adopt @donaldgifford/design-system in the UI (DESIGN-0039)': impl/0037-adopt-donaldgifforddesign-system-in-the-ui-design-0039.md
         - 'IMPL-0038: External Postgres setup Job for the chart (RDS roles without hand-run SQL)': impl/0038-external-postgres-setup-job-for-the-chart-rds-roles-without.md
+        - 'IMPL-0039: Upgrade design-system to 0.7.0 from npmjs (INV-0026)': impl/0039-upgrade-design-system-to-070-from-npmjs-inv-0026.md
     - Investigations:
         - Overview: investigation/README.md
         - 'INV-0001: Tailscale Funnel for Webhook Testing': investigation/0001-tailscale-funnel-for-webhook-testing.md

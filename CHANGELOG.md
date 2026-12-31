@@ -4,6 +4,49 @@ All notable changes to this project are documented here. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.1.1] - 2026-12-31
+
+### Features
+
+- *(chart)* Add store.postgres.external.setup values (IMPL-0038 1.1)
+- *(chart)* Schema for store.postgres.external.setup (IMPL-0038 1.2)
+- *(chart)* Render guards for the external setup Job (IMPL-0038 1.3)
+- *(chart)* External setup SQL and role list (IMPL-0038 1.5)
+- *(chart)* External setup Job env and psql variables (IMPL-0038 1.6)
+- *(chart)* External setup Job script (IMPL-0038 1.7)
+- *(chart)* Minimal external setup Job template (IMPL-0038 1.8)
+- *(chart)* External setup Job modes, content-hashed name and hardened pod (IMPL-0038 Phase 3)
+
+### Bug Fixes
+
+- *(chart)* External setup SQL names no SUPERUSER attribute (IMPL-0038 2.12)
+- *(chart)* Harden the external setup Job after review (IMPL-0038)
+- *(deps)* Bump go.opentelemetry.io/otel to v1.47.0 (GO-2026-6974, GO-2026-6975)
+- *(deps)* Bump Go to 1.26.12, x/net to v0.64.0 and go-jose to v4.1.6
+
+### Refactor
+
+- *(chart)* Share the create-if-missing role SQL (IMPL-0038 1.4)
+
+### Documentation
+
+- *(impl)* IMPL-0038 external Postgres setup Job for the chart
+- *(impl)* IMPL-0038 Phase 1 complete
+- External Postgres setup Job, and the RDS pages on the controls line (IMPL-0038 Phase 5)
+
+### Testing
+
+- *(store)* Pgtest.StartAsRDSAdmin, a non-superuser admin on a Docker network (IMPL-0038 2.1)
+- *(store)* Run the rendered setup Job against an RDS-shaped admin (IMPL-0038 2.2-2.11a, 2.13)
+- *(chart)* Helm-unittest suite for the external setup Job (IMPL-0038 Phase 4)
+
+### Miscellaneous Tasks
+
+- *(ui)* Design system 0.3.2, zod out of the bundle
+- Run the integration job on chart changes, with helm (IMPL-0038 2.14)
+- *(chart)* Release 2.2.0 with the external Postgres setup Job (IMPL-0038 Phase 6)
+- *(docker)* Cache the Go build and narrow the build context
+
 ## [2.0.0] - 2026-10-27
 
 ### Features

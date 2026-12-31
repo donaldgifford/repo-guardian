@@ -48,24 +48,21 @@ runs through `make test-ui-e2e-visual`, which renders in the pinned
 `mcr.microsoft.com/playwright` image; `make test-ui-e2e-update-snapshots`
 regenerates `e2e/__screenshots__/`.
 
-## Registry token
+## The design-system package
 
-`@donaldgifford/design-system` is published to GitHub Packages
-(`npm.pkg.github.com`), which asks for a token even to read a public
-package. `ui/.npmrc` maps the `@donaldgifford` scope there and holds only
-the reference `${NPM_TOKEN}`; the value is never stored in the
-repository or an image.
+`@donaldgifford/design-system` is a public package on npmjs, pinned to
+an exact version in `package.json` (IMPL-0039). It installs like any
+other dependency: no `.npmrc`, no token, and no build secret in the
+image. Renovate proposes its updates in a pull request of their own.
 
-| Where | Where the token comes from |
-| --- | --- |
-| Your machine | `NPM_TOKEN` if set, else `gh auth token` (the Make targets do this). The token needs `read:packages`: `gh auth refresh -s read:packages` adds it. |
-| CI (`ci.yml`) | `secrets.GITHUB_TOKEN`, with `packages: read` on the `ui` and `ui-e2e` jobs |
-| Image build | a build secret: `docker-bake.hcl` mounts `NPM_TOKEN` from the caller's environment into the build stage's `bun install` only. The package is a devDependency, so the production stage installs without it. `ghcr.yml` passes `secrets.GITHUB_TOKEN`. |
-| Dependabot | the `github-packages-npm` registry in `.github/dependabot.yml`, reading the Dependabot secret `GH_PACKAGES_READ_TOKEN` |
+`web/src/index.css` imports the package's `core.css` with
+`source(none)` and one stylesheet per part the app imports, so the CSS
+holds only what the app uses. When you import a part from
+`components/`, `blocks/` or `shell/` for the first time, add its line
+(`parts/<kind>/<name>.css`) to that file. Nothing checks this: a
+missing line builds without error and the part renders unstyled.
 
-Calling `bun install` directly, outside Make, needs
-`NPM_TOKEN=$(gh auth token) bun install`. A cached install that produced
-a `dist/` directory and no `src/` under
+A cached install that produced a `dist/` directory and no `src/` under
 `node_modules/@donaldgifford/design-system` is stale: delete the cache
 entry and install again.
 

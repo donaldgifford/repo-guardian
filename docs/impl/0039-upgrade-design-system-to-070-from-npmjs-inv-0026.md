@@ -400,15 +400,15 @@ Results, 2026-12-31:
 <!--docz:tasks:start-->
 #### Tasks
 
-- [ ] 5.1 `ui/README.md`: replace the "Registry token" section with one
+- [x] 5.1 `ui/README.md`: replace the "Registry token" section with one
       short paragraph (the package is on npmjs, exact-pinned, no
       token), and fix every link to that section.
-- [ ] 5.2 `CLAUDE.md`, "The design system": the pin is 0.7.0 on npmjs;
+- [x] 5.2 `CLAUDE.md`, "The design system": the pin is 0.7.0 on npmjs;
       remove the token paragraph; update the local-files list (3.11),
       the bundle numbers (4.5), and the rule that a newly imported
       part needs its stylesheet line in `index.css`. Note the worktree
       caveat from Working copy.
-- [ ] 5.3 `ui/THIRD_PARTY_NOTICES.md`: correct any statement about
+- [x] 5.3 `ui/THIRD_PARTY_NOTICES.md`: correct any statement about
       where the package comes from; the licences are unchanged because
       its dependencies are.
 - [ ] 5.4 Release artefacts (OQ3): the label is `minor`, cutting

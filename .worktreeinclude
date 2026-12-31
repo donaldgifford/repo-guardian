@@ -1,0 +1,3 @@
+# Gitignored local files copied into each new Claude Code worktree.
+# Keys (*.pem) are left out on purpose: reference them by absolute path.
+.env

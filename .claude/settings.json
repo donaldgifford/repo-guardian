@@ -73,5 +73,12 @@
       "Bash(git fetch *)",
       "Bash(gh release *)"
     ]
+  },
+  "worktree": {
+    "baseRef": "fresh",
+    "bgIsolation": "worktree",
+    "symlinkDirectories": [
+      "ui/node_modules"
+    ]
   }
 }

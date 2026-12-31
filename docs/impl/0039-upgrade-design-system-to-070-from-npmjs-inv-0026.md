@@ -191,7 +191,7 @@ names a token.
       --frozen-lockfile`, and remove the comment block above it.
 - [x] 2.3 `docker-bake.hcl`: remove `secret = ["id=NPM_TOKEN,
       env=NPM_TOKEN"]` and its comment from `target "_ui"`.
-- [ ] 2.4 `.github/workflows/ci.yml`, jobs `ui`, `ui-e2e` and
+- [x] 2.4 `.github/workflows/ci.yml`, jobs `ui`, `ui-e2e` and
       `docker-build-ui`: remove the `NPM_TOKEN` env and the
       `packages: read` permission with its comment. If `packages: read`
       was a job's only non-default permission, keep the block valid

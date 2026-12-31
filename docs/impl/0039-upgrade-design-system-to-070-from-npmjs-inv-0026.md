@@ -134,7 +134,7 @@ result can be compared with INV-0026's trial.
 <!--docz:tasks:start-->
 #### Tasks
 
-- [ ] 1.1 In the plan's worktree, replace the `ui/node_modules` symlink
+- [x] 1.1 In the plan's worktree, replace the `ui/node_modules` symlink
       with a real directory (see Working copy).
 - [ ] 1.2 Delete `ui/.npmrc`. It holds only the scoped registry line,
       the `_authToken` line and a comment about them.

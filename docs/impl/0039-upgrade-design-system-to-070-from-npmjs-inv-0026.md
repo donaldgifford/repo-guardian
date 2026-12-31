@@ -1,7 +1,7 @@
 ---
 id: IMPL-0039
 title: "Upgrade design-system to 0.7.0 from npmjs (INV-0026)"
-status: Draft
+status: Completed
 author: Donald Gifford
 created: 2026-12-31
 ---
@@ -417,10 +417,10 @@ Results, 2026-12-31:
       at the top of `ui/CHANGELOG.yaml`; run `cd ui && bun run
       gen:changelog`; commit all three. Name the expected tag in the
       pull request before applying the label.
-- [ ] 5.5 Run `make lint-ui`, `make test-ui`, `make test-ui-e2e`,
+- [x] 5.5 Run `make lint-ui`, `make test-ui`, `make test-ui-e2e`,
       `make test-ui-e2e-visual`, and `make helm-test` if 5.4 bumped
       `appVersion` (the suites pin it).
-- [ ] 5.6 Set IMPL-0039 to its completed status and regenerate the
+- [x] 5.6 Set IMPL-0039 to its completed status and regenerate the
       index (`docz update impl`).
 - [ ] 5.7 Open the pull request. In CI, confirm `UI`, `UI e2e` and
       `Docker Build UI` ran (not skipped) and passed without a token.

@@ -274,7 +274,7 @@ and OQ1 and OQ2 decided to take their look and update the mockup.
 - [x] 3.8 Run the axe audits (`e2e/a11y.spec.ts`), in particular the
       open org-scope popover and a filter chip's popover: the check
       mark and the `accent` hover are new colour pairs.
-- [ ] 3.9 Update `ui/design/repo-guardian-mockup.html` for the option
+- [x] 3.9 Update `ui/design/repo-guardian-mockup.html` for the option
       rows' check mark and the loading line's dot (OQ2 (a)).
 - [ ] 3.10 Regenerate the screenshots with
       `make test-ui-e2e-update-snapshots` (the pinned Playwright

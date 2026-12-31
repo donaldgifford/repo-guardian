@@ -265,11 +265,11 @@ and OQ1 and OQ2 decided to take their look and update the mockup.
       the container. Where the line sat in a padded panel, pass
       `className="p-0"` rather than doubling the padding; do not
       restyle the package part beyond spacing.
-- [ ] 3.6 `InlineLoading` is a `role="status"` region. Confirm no page
+- [x] 3.6 `InlineLoading` is a `role="status"` region. Confirm no page
       renders more than a handful at once (a table of panels each
       loading would announce each), and that no test or e2e locator
       now matches two status regions.
-- [ ] 3.7 Update the unit tests that import the deleted files, and any
+- [x] 3.7 Update the unit tests that import the deleted files, and any
       that assert the old class names or `aria-current` on a muted row.
 - [ ] 3.8 Run the axe audits (`e2e/a11y.spec.ts`), in particular the
       open org-scope popover and a filter chip's popover: the check

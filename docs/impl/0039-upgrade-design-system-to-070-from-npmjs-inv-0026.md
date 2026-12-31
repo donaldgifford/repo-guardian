@@ -142,9 +142,9 @@ result can be compared with INV-0026's trial.
       .npmrc ./`): drop `.npmrc` from that line, or the image build
       fails on a missing file. Confirm nothing else reads it
       (`ui/.dockerignore`, `docker-bake.hcl`, the workflows).
-- [ ] 1.4 Set `"@donaldgifford/design-system": "0.7.0"` in
+- [x] 1.4 Set `"@donaldgifford/design-system": "0.7.0"` in
       `ui/package.json` (exact, no range, as IMPL-0037 requires).
-- [ ] 1.5 Run `bun install` in `ui/` with `NPM_TOKEN` unset. Check the
+- [x] 1.5 Run `bun install` in `ui/` with `NPM_TOKEN` unset. Check the
       `ui/bun.lock` diff is the two entries INV-0026 Observation 1
       describes: the version, and the package entry with a `sha512`
       integrity and no `npm.pkg.github.com` URL.

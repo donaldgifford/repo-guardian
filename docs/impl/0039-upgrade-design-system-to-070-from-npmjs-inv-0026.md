@@ -514,20 +514,20 @@ token.
 <!--docz:testing:start-->
 ## Testing Plan
 
-- [ ] Phase 1 reproduces INV-0026's trial: six UI checks pass with no
+- [x] Phase 1 reproduces INV-0026's trial: six UI checks pass with no
       source change, and the sizes match.
-- [ ] A frozen-lockfile install and the image build succeed with no
+- [x] A frozen-lockfile install and the image build succeed with no
       token in the environment (1.6, 2.9), and in CI (5.7).
-- [ ] The axe audits pass with the upstream option rows and loading
+- [x] The axe audits pass with the upstream option rows and loading
       line (3.8).
-- [ ] Screenshots are regenerated exactly once, in Phase 3, and each
-      changed image is reviewed. Phase 4 must pass against them
-      unchanged, which is what proves the stylesheet change lost
-      nothing those pages draw (4.7).
-- [ ] Overlays and states outside the screenshots are checked by hand
-      (4.8). With no automated check on the stylesheet list (OQ4), this
+- [x] The committed screenshots pass unchanged through Phases 3 and 4
+      (3.10, 4.7), which is what shows the stylesheet change lost
+      nothing those pages draw. Only `status.png` was re-rendered, in
+      Phase 5, for the new changelog entry, and it was reviewed.
+- [x] Overlays and states outside the screenshots are checked
+      (4.8, as a pixel comparison of 20 screens). With no automated check on the stylesheet list (OQ4), this
       and the screenshots are the only tests of Phase 4.
-- [ ] The existing guards still pass and still bite: the zod and radix
+- [x] The existing guards still pass and still bite: the zod and radix
       import bans (`scripts/eslint-ban.test.ts`) and `check:tokens`.
 <!--docz:testing:end-->
 

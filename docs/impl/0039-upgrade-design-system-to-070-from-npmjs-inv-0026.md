@@ -186,7 +186,7 @@ names a token.
       comment; `ui-install` becomes `cd ui && bun install
       --frozen-lockfile`; `docker-build-ui` calls `docker buildx bake`
       without the prefix.
-- [ ] 2.2 `ui/Dockerfile`: replace the `RUN --mount=type=secret,
+- [x] 2.2 `ui/Dockerfile`: replace the `RUN --mount=type=secret,
       id=NPM_TOKEN ...` install with a plain `RUN bun install
       --frozen-lockfile`, and remove the comment block above it.
 - [ ] 2.3 `docker-bake.hcl`: remove `secret = ["id=NPM_TOKEN,

@@ -72,5 +72,6 @@ docz create impl "Your Implementation Title"
 | IMPL-0036 | Supply-chain hardening (DESIGN-0038 Part D tiers 2-3) | Draft | 2026-10-25 | Donald Gifford | [0036-supply-chain-hardening-design-0038-part-d-tiers-2-3.md](0036-supply-chain-hardening-design-0038-part-d-tiers-2-3.md) |
 | IMPL-0037 | Adopt @donaldgifford/design-system in the UI (DESIGN-0039) | Completed | 2026-11-17 | Donald Gifford | [0037-adopt-donaldgifforddesign-system-in-the-ui-design-0039.md](0037-adopt-donaldgifforddesign-system-in-the-ui-design-0039.md) |
 | IMPL-0038 | External Postgres setup Job for the chart (RDS roles without hand-run SQL) | Completed | 2026-12-03 | Donald Gifford | [0038-external-postgres-setup-job-for-the-chart-rds-roles-without.md](0038-external-postgres-setup-job-for-the-chart-rds-roles-without.md) |
+| IMPL-0039 | Upgrade design-system to 0.7.0 from npmjs (INV-0026) | Draft | 2026-12-31 | Donald Gifford | [0039-upgrade-design-system-to-070-from-npmjs-inv-0026.md](0039-upgrade-design-system-to-070-from-npmjs-inv-0026.md) |
 <!-- markdownlint-restore -->
 <!-- END DOCZ AUTO-GENERATED -->

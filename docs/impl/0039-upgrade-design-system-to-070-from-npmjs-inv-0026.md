@@ -189,7 +189,7 @@ names a token.
 - [x] 2.2 `ui/Dockerfile`: replace the `RUN --mount=type=secret,
       id=NPM_TOKEN ...` install with a plain `RUN bun install
       --frozen-lockfile`, and remove the comment block above it.
-- [ ] 2.3 `docker-bake.hcl`: remove `secret = ["id=NPM_TOKEN,
+- [x] 2.3 `docker-bake.hcl`: remove `secret = ["id=NPM_TOKEN,
       env=NPM_TOKEN"]` and its comment from `target "_ui"`.
 - [ ] 2.4 `.github/workflows/ci.yml`, jobs `ui`, `ui-e2e` and
       `docker-build-ui`: remove the `NPM_TOKEN` env and the

@@ -85,7 +85,7 @@ whose rules still apply.
   `option-rows` and `inline-state`.
 - Move `ui/web/src/index.css` from `globals.css` to `core.css` with
   `source(none)`, `fonts.css` and one stylesheet per part the app
-  imports, with a check that keeps the list in step with the imports.
+  imports.
 - The documentation that describes any of the above: `ui/README.md`,
   `CLAUDE.md`, `ui/THIRD_PARTY_NOTICES.md` where it names the registry.
 - One pull request for the whole plan.
@@ -102,7 +102,7 @@ whose rules still apply.
 - **Adopting other parts added since 0.3.2** (`FilterBar`, the `status`
   blocks and `StatusPageLayout`, `Changelog`, `ListCard`, the sidebar
   tree, `SearchTrigger`, `ModeToggle`). INV-0026 did not examine them;
-  see OQ5.
+  task 6.3 opens an issue for them (OQ5).
 - **New pages or behaviour.** No route, API call or view model changes.
 - **The Go binary, the chart templates and `tools/rgctl`.**
 <!--docz:out-of-scope:end-->
@@ -237,7 +237,7 @@ names a token.
 
 IMPL-0037's rule: generic belongs upstream. Three local files have an
 upstream counterpart since 0.4.0. The upstream parts are not identical,
-which is what OQ1 and OQ2 decide; the tasks below assume (a) for both.
+and OQ1 and OQ2 decided to take their look and update the mockup.
 
 | Local | Upstream (0.7.0) | Differences that reach the page |
 | ----- | ---------------- | ------------------------------- |
@@ -331,27 +331,24 @@ list is derived in 4.1, not taken from these numbers.
       Vite config (`web/vite.config.ts`), and that it covers every
       directory holding class names (`web/src` only; `web/testing` and
       `web/index.html` if either carries utilities).
-- [ ] 4.4 Add `ui/scripts/check-parts.ts` and the `check:parts`
-      script: it fails when a part imported under `ui/web/src` has no
-      line in `index.css`, or `index.css` names a part nothing
-      imports. Add it to `make lint-ui` and to the `lint-ui` help text.
-- [ ] 4.5 Add `ui/scripts/check-parts.test.ts`: plant a missing line
-      and an unused line, and assert the check fails on each. Confirm
-      the test fails with the check neutralised.
-- [ ] 4.6 `bun run build`; record JS and CSS sizes. The CSS must be
+- [ ] 4.4 Put a comment at the top of `index.css` saying a newly
+      imported package part needs its stylesheet line here, and that a
+      missing one shows as an unstyled part with no error. There is no
+      automated check (OQ4).
+- [ ] 4.5 `bun run build`; record JS and CSS sizes. The CSS must be
       below Phase 1's 111.47 kB.
-- [ ] 4.7 Compare the built CSS with Phase 3's for lost rules: every
+- [ ] 4.6 Compare the built CSS with Phase 3's for lost rules: every
       selector the Phase 3 build emitted for a class the app or an
       imported part uses must still be there. A class used only inside
       a package file the app never imports is expected to go.
-- [ ] 4.8 Run `make test-ui-e2e` and `make test-ui-e2e-visual`. The
+- [ ] 4.7 Run `make test-ui-e2e` and `make test-ui-e2e-visual`. The
       screenshots from Phase 3 must pass unchanged: this phase changes
       which CSS is emitted, never how a rendered part looks.
-- [ ] 4.9 Exercise by hand what the screenshots do not cover: a
+- [ ] 4.8 Exercise by hand what the screenshots do not cover: a
       popover, a dropdown menu, the command palette, a drawer, the
       mobile sidebar sheet, hover and pressed states, dark theme if the
       app exposes it. A missing stylesheet shows as an unstyled part.
-- [ ] 4.10 Check fonts still load from the app's origin
+- [ ] 4.9 Check fonts still load from the app's origin
       (`check:dist`'s CSP check, and the network panel).
 <!--docz:tasks:end-->
 
@@ -360,12 +357,12 @@ list is derived in 4.1, not taken from these numbers.
 
 - `index.css` imports `core.css` with `source(none)` and no
   `globals.css`.
-- `check:parts` passes, is part of `make lint-ui`, and its test fails
-  on a planted violation.
+- The stylesheet list in `index.css` matches the parts the app imports
+  (4.1), checked by hand.
 - The built CSS is smaller than 111.47 kB; the number is recorded.
 - `make test-ui-e2e-visual` passes against Phase 3's screenshots with
   none regenerated in this phase.
-- Every overlay in 4.9 renders styled.
+- Every overlay in 4.8 renders styled.
 <!--docz:criteria:end-->
 <!--docz:phase:end-->
 
@@ -382,14 +379,15 @@ list is derived in 4.1, not taken from these numbers.
       token), and fix every link to that section.
 - [ ] 5.2 `CLAUDE.md`, "The design system": the pin is 0.7.0 on npmjs;
       remove the token paragraph; update the local-files list (3.11),
-      the bundle numbers (4.6), and add the `check:parts` guard beside
-      `check:tokens`. Note the worktree caveat from Working copy.
+      the bundle numbers (4.5), and the rule that a newly imported
+      part needs its stylesheet line in `index.css`. Note the worktree
+      caveat from Working copy.
 - [ ] 5.3 `ui/THIRD_PARTY_NOTICES.md`: correct any statement about
       where the package comes from; the licences are unchanged because
       its dependencies are.
-- [ ] 5.4 Release artefacts, per OQ3 (a): bump
-      `charts/repo-guardian/Chart.yaml` `appVersion` to the tag the
-      label will cut and the chart `version` by a patch; add the entry
+- [ ] 5.4 Release artefacts (OQ3): the label is `minor`, cutting
+      `v2.2.0`. Set `charts/repo-guardian/Chart.yaml` `appVersion` to
+      2.2.0 and `version` to 2.2.1; add the entry
       at the top of `ui/CHANGELOG.yaml`; run `cd ui && bun run
       gen:changelog`; commit all three. Name the expected tag in the
       pull request before applying the label.
@@ -430,16 +428,20 @@ list is derived in 4.1, not taken from these numbers.
       provenance for the design-system pin, linked to
       [design-system#73](https://github.com/donaldgifford/design-system/issues/73),
       actionable from a pin of 0.7.1 or later.
-- [ ] 6.3 After Renovate's next run, check the Dependency Dashboard
+- [ ] 6.3 Open one issue listing the other parts upstream added since
+      0.3.2 that overlap local code (`FilterBar`, the `status` blocks
+      and `StatusPageLayout`, `Changelog`, `ListCard`), to be compared
+      one by one (OQ5).
+- [ ] 6.4 After Renovate's next run, check the Dependency Dashboard
       (issue #213) no longer reports `Failed to look up npm package
       @donaldgifford/design-system`. If it still does, the cause is
       not the registry and needs its own look.
-- [ ] 6.4 `deferred - human required`: delete the Dependabot secret
+- [ ] 6.5 `deferred - human required`: delete the Dependabot secret
       `GH_PACKAGES_READ_TOKEN` and revoke the classic token behind it.
-- [ ] 6.5 `deferred - human required`: dispatch `changelog-update.yml`
+- [ ] 6.6 `deferred - human required`: dispatch `changelog-update.yml`
       for the new tag and open its pull request by hand if Actions
       cannot.
-- [ ] 6.6 Run `make ui-install` in the main checkout so the shared
+- [ ] 6.7 Run `make ui-install` in the main checkout so the shared
       `ui/node_modules` holds 0.7.0.
 <!--docz:tasks:end-->
 
@@ -462,7 +464,7 @@ list is derived in 4.1, not taken from these numbers.
 | ---- | ------ | ----------- |
 | `ui/package.json`, `ui/bun.lock` | Modify | Pin 0.7.0 from npmjs |
 | `ui/.npmrc` | Delete | Held only the GitHub Packages registry and token reference |
-| `Makefile` | Modify | Drop `UI_NPM_TOKEN`; add `check:parts` to `lint-ui` |
+| `Makefile` | Modify | Drop `UI_NPM_TOKEN` |
 | `ui/Dockerfile`, `docker-bake.hcl` | Modify | No build secret |
 | `.github/workflows/ci.yml`, `.github/workflows/ghcr.yml` | Modify | No `NPM_TOKEN`, no `packages: read` for the install |
 | `.github/dependabot.yml` | Modify | No private registry |
@@ -470,7 +472,6 @@ list is derived in 4.1, not taken from these numbers.
 | `ui/web/src/components/OptionRows.tsx`, `common.tsx` | Delete | Replaced by `blocks/option-rows`, `blocks/inline-state` |
 | About 20 files under `ui/web/src` | Modify | Imports of the three replaced components |
 | `ui/web/src/index.css` | Modify | `core.css` with `source(none)`, `fonts.css`, per-part stylesheets |
-| `ui/scripts/check-parts.ts`, `check-parts.test.ts` | Create | Keeps `index.css` in step with the imports |
 | `ui/e2e/__screenshots__/` | Modify | Regenerated once, in Phase 3 |
 | `ui/design/repo-guardian-mockup.html` | Modify | Option rows and loading line (OQ2) |
 | `ui/README.md`, `CLAUDE.md`, `ui/THIRD_PARTY_NOTICES.md` | Modify | Registry, local-files list, bundle numbers, guards |
@@ -484,17 +485,15 @@ list is derived in 4.1, not taken from these numbers.
       source change, and the sizes match.
 - [ ] A frozen-lockfile install and the image build succeed with no
       token in the environment (1.6, 2.9), and in CI (5.7).
-- [ ] `check:parts` has a test that fails on a planted missing line and
-      a planted unused line, verified non-vacuous by neutralising the
-      check (4.5).
 - [ ] The axe audits pass with the upstream option rows and loading
       line (3.8).
 - [ ] Screenshots are regenerated exactly once, in Phase 3, and each
       changed image is reviewed. Phase 4 must pass against them
       unchanged, which is what proves the stylesheet change lost
-      nothing those pages draw (4.8).
+      nothing those pages draw (4.7).
 - [ ] Overlays and states outside the screenshots are checked by hand
-      (4.9).
+      (4.8). With no automated check on the stylesheet list (OQ4), this
+      and the screenshots are the only tests of Phase 4.
 - [ ] The existing guards still pass and still bite: the zod and radix
       import bans (`scripts/eslint-ban.test.ts`) and `check:tokens`.
 <!--docz:testing:end-->
@@ -507,14 +506,12 @@ list is derived in 4.1, not taken from these numbers.
   for the screenshots.
 - Nothing upstream blocks the plan. design-system#73 blocks only the
   provenance follow-up, which is out of scope.
-- The answers to the open questions below, before Phase 3 starts.
-  Phases 1 and 2 depend on none of them.
 <!--docz:dependencies:end-->
 
 ## Open Questions
 
-Each has a recommendation, (a). Answer with a letter, or write under
-`other:`.
+All six were decided on 2026-12-31. Option (a) was the recommendation
+in each; OQ4 was decided (b).
 
 ### OQ1: The upstream components look slightly different. Take their look?
 
@@ -536,6 +533,8 @@ dot and smaller text on the loading line.
   set out to avoid.
 - **other:**
 
+**Decision:** 2026-12-31, (a). Take the upstream look for all three.
+
 ### OQ2: Does the mockup change in this pull request?
 
 `CLAUDE.md` says the mockup changes with the UI. Your standing rule is
@@ -553,6 +552,8 @@ matching the mockup.
 - **(c)** Leave the mockup alone. Fastest; the mockup then shows option
   rows and a loading line the app no longer has.
 - **other:**
+
+**Decision:** 2026-12-31, (a). The mockup is updated in this pull request, task 3.9, with no DESIGN.
 
 ### OQ3: Which release label, and does the chart move?
 
@@ -574,6 +575,8 @@ the chart still deploys the 2.1.0 images.
   released next.
 - **other:**
 
+**Decision:** 2026-12-31, (a). `minor`, cutting `v2.2.0`, with `appVersion` 2.2.0, chart 2.2.1 and a `ui/CHANGELOG.yaml` entry.
+
 ### OQ4: Add the `check:parts` guard?
 
 Under `source(none)`, importing a new package part without adding its
@@ -588,6 +591,8 @@ stylesheet gives an unstyled part and no error: the same silent failure
 - **(c)** Skip Phase 4 and stay on `globals.css`. Nothing to guard; the
   CSS stays 8 kB larger and grows with each upstream release.
 - **other:**
+
+**Decision:** 2026-12-31, (b). No guard: "we don't need guards". Phase 4 stays; review, the screenshots and the hand check in 4.8 cover it.
 
 ### OQ5: Adopt other parts upstream added since 0.3.2?
 
@@ -606,6 +611,8 @@ app wrote for itself. INV-0026 did not examine whether any fits.
   next time someone reads the release notes.
 - **other:**
 
+**Decision:** 2026-12-31, (a). Not in this plan; one issue listing the candidates.
+
 ### OQ6: One commit per phase, or one for the plan?
 
 The plan is one pull request either way.
@@ -616,6 +623,8 @@ The plan is one pull request either way.
 - **(b)** One commit. Simplest history on the branch; a merge commit
   keeps it on `main` regardless.
 - **other:**
+
+**Decision:** 2026-12-31, (a). One commit per phase.
 
 <!--docz:references:start-->
 ## References

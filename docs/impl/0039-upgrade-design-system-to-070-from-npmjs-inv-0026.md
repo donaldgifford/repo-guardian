@@ -411,7 +411,7 @@ Results, 2026-12-31:
 - [x] 5.3 `ui/THIRD_PARTY_NOTICES.md`: correct any statement about
       where the package comes from; the licences are unchanged because
       its dependencies are.
-- [ ] 5.4 Release artefacts (OQ3): the label is `minor`, cutting
+- [x] 5.4 Release artefacts (OQ3): the label is `minor`, cutting
       `v2.2.0`. Set `charts/repo-guardian/Chart.yaml` `appVersion` to
       2.2.0 and `version` to 2.2.1; add the entry
       at the top of `ui/CHANGELOG.yaml`; run `cd ui && bun run

@@ -1,6 +1,17 @@
 {
-  "running": "2.1.0",
+  "running": "2.2.0",
   "entries": [
+    {
+      "version": "2.2.0",
+      "date": "2026-12-31",
+      "title": "A lighter UI on design system 0.7",
+      "summary": "The org scope and filter pickers mark the current choice with a check, and a loading panel shows a pulsing dot beside its text. The UI ships about a quarter less CSS, because it now takes only the design-system styles it uses. The design system comes from npmjs, so building the UI needs no registry token. This release also carries the Go 1.26.12 and dependency updates that close six security advisories.",
+      "tags": [
+        "improved",
+        "fixed",
+        "ui"
+      ]
+    },
     {
       "version": "2.1.0",
       "date": "2026-11-18",

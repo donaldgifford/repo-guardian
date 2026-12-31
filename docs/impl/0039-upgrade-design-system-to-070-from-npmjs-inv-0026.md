@@ -196,10 +196,10 @@ names a token.
       `packages: read` permission with its comment. If `packages: read`
       was a job's only non-default permission, keep the block valid
       (`contents: read`).
-- [ ] 2.5 `.github/workflows/ghcr.yml`, job `ui-image`: remove the
+- [x] 2.5 `.github/workflows/ghcr.yml`, job `ui-image`: remove the
       `NPM_TOKEN` env and its comment. Keep `packages: write`, which
       the image push needs.
-- [ ] 2.6 `ecr.yml` has no UI image job, so it needs no edit. Check
+- [x] 2.6 `ecr.yml` has no UI image job, so it needs no edit. Check
       that is still true when the work starts.
 - [ ] 2.7 `.github/dependabot.yml`: remove the `registries:` block, the
       `registries:` key under the `bun` ecosystem, and the comment

@@ -423,7 +423,7 @@ Results, 2026-12-31:
       `appVersion` (the suites pin it).
 - [x] 5.6 Set IMPL-0039 to its completed status and regenerate the
       index (`docz update impl`).
-- [ ] 5.7 Open the pull request. In CI, confirm `UI`, `UI e2e` and
+- [x] 5.7 Open the pull request. In CI, confirm `UI`, `UI e2e` and
       `Docker Build UI` ran (not skipped) and passed without a token.
 - [ ] 5.8 `deferred - human required`: review and merge.
 <!--docz:tasks:end-->
@@ -444,6 +444,12 @@ Results, 2026-12-31:
 
 <!--docz:phase:start-->
 ### Phase 6: After the merge
+
+`deferred - human required`: every task in this phase waits on the
+merge of [#268](https://github.com/donaldgifford/repo-guardian/pull/268)
+(task 5.8). Phases 1 to 5 were completed on 2026-12-31, and #268's
+checks passed, `UI`, `UI e2e` and `Docker Build UI` among them, with no
+token.
 
 <!--docz:tasks:start-->
 #### Tasks

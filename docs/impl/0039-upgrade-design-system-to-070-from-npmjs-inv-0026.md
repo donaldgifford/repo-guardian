@@ -285,7 +285,7 @@ and OQ1 and OQ2 decided to take their look and update the mockup.
       loaded and with no popover open, so they show neither a loading
       line nor an option row, and the segmented control's markup is
       unchanged.
-- [ ] 3.11 `CLAUDE.md` and `ui/README.md`: the list of local files that
+- [x] 3.11 `CLAUDE.md` and `ui/README.md`: the list of local files that
       stay local loses `SegmentedTabs`, `OptionRows` and `common`, and
       gains `SearchTabs`.
 <!--docz:tasks:end-->

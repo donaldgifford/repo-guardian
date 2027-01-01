@@ -455,8 +455,13 @@ Results, 2026-12-31:
 - **6.3:** [#270](https://github.com/donaldgifford/repo-guardian/issues/270).
 - **6.4:** still open. Renovate had not run again when this was
   written.
-- **6.5, 6.6:** `deferred - human required`.
-- **6.7:** still open. It is done in the main checkout.
+- **6.5:** `deferred - human required`.
+- **6.6:** the maintainer dispatched `changelog-update.yml` for
+  `v2.2.0` and opened
+  [#272](https://github.com/donaldgifford/repo-guardian/pull/272) by
+  hand, merged 2027-01-01.
+- **6.7:** done 2027-01-01. The shared `ui/node_modules` holds 0.7.0
+  and `make lint-ui` passes in the main checkout.
 
 <!--docz:tasks:start-->
 #### Tasks
@@ -478,10 +483,10 @@ Results, 2026-12-31:
       not the registry and needs its own look.
 - [ ] 6.5 `deferred - human required`: delete the Dependabot secret
       `GH_PACKAGES_READ_TOKEN` and revoke the classic token behind it.
-- [ ] 6.6 `deferred - human required`: dispatch `changelog-update.yml`
+- [x] 6.6 `deferred - human required`: dispatch `changelog-update.yml`
       for the new tag and open its pull request by hand if Actions
       cannot.
-- [ ] 6.7 Run `make ui-install` in the main checkout so the shared
+- [x] 6.7 Run `make ui-install` in the main checkout so the shared
       `ui/node_modules` holds 0.7.0.
 <!--docz:tasks:end-->
 

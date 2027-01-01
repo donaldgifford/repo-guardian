@@ -21,6 +21,13 @@
   package's Storybook is the reference for components; this file stays
   the reference for what each page shows and how it is composed.
 
+  IMPL-0039 (design-system 0.7.0) takes three more parts from the
+  package: the segmented controls, the picker rows in the org scope and
+  filter popovers (drawn here: a check marks the row in force), and the
+  one-line loading and empty text inside a panel (not drawn: this file
+  has its data from the start, so nothing loads; in the app the loading
+  line is the package's, small text after a pulsing dot).
+
   This file is part of the design: it is updated in the design's pull
   request and accepted with it, and implementation builds to it.
 
@@ -293,7 +300,14 @@ code,.mono{font-family:var(--mono)}
 .scrim{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.35)}
 .pop{position:fixed;z-index:45;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:0 12px 36px rgba(0,0,0,.45);min-width:200px;padding:6px;font-size:13px}
 .pop .it{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px;border-radius:var(--r);color:var(--fg);width:100%;text-align:left}
-.pop .it:hover,.pop .it.cur{background:var(--panel2)}
+.pop .it:hover{background:var(--panel2)}
+/* Picker rows are the package's option rows (IMPL-0039): a leading
+   column that holds a check on the row in force, and no filled
+   background for it. The account menu's rows are a menu, not a picker. */
+.pop button.it:not([data-act]){justify-content:flex-start;gap:8px}
+.pop button.it:not([data-act])::before{content:"";flex:none;width:14px;color:var(--accent);font-size:12px}
+.pop button.it.cur:not([data-act])::before{content:"\2713"}
+.pop button.it:not([data-act]) small{margin-left:auto}
 .pop .it small{color:var(--muted);font-family:var(--mono);font-size:11px}
 .pop .hd{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:8px 8px 4px}
 .pop hr{border:0;border-top:1px solid var(--line);margin:4px 0}

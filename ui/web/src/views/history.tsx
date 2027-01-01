@@ -3,7 +3,7 @@ import { useMemo } from "react";
 
 import { useComplianceHistory, useControls } from "../api/queries";
 import { TrendChart } from "@donaldgifford/design-system/blocks/trend-chart";
-import { Loading } from "../components/common";
+import { InlineLoading } from "@donaldgifford/design-system/blocks/inline-state";
 import { OrgScope, useOrgScope } from "../components/page/OrgScope";
 import { PageHeader } from "../components/page/PageHeader";
 import { RangeTabs, useRangeDays } from "../components/page/RangeTabs";
@@ -69,7 +69,7 @@ export function HistoryView() {
         }
       />
       <Panel title={search.control ?? "Every control"} subtitle={last ? `latest ${formatPercent(last.value)}` : "No snapshot in range."}>
-        {history.data ? <TrendChart points={series} series="compliance %" rangeDays={days} label="Compliance over time" /> : <Loading />}
+        {history.data ? <TrendChart points={series} series="compliance %" rangeDays={days} label="Compliance over time" /> : <InlineLoading className="p-0" />}
       </Panel>
     </>
   );

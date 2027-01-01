@@ -4,7 +4,7 @@ import { useRef } from "react";
 import type { Schemas } from "../api/client";
 import { exportCap, fetchAllRemediations, openPullRequestsCap, pageItems, useControls, useOrgs, useRemediationEnabled, useRemediationOverview, useRemediations } from "../api/queries";
 import { HoldBadge, RemediationStateBadge } from "../components/badges";
-import { Empty, Loading } from "../components/common";
+import { InlineEmpty, InlineLoading } from "@donaldgifford/design-system/blocks/inline-state";
 import { ExportButton } from "@donaldgifford/design-system/blocks/export-button";
 import { gatedContent, NOT_ENABLED } from "../components/GatedPanel";
 import { LoadMore } from "@donaldgifford/design-system/blocks/load-more";
@@ -16,7 +16,7 @@ import { Badge } from "@donaldgifford/design-system/components/badge";
 import { Panel } from "../components/Panel";
 import { DataTable, type DataTableColumn } from "@donaldgifford/design-system/blocks/data-table";
 import { Kpi } from "@donaldgifford/design-system/blocks/kpi";
-import { SearchTabs } from "../components/SegmentedTabs";
+import { SearchTabs } from "../components/SearchTabs";
 import { humanize } from "../lib/format";
 import { HOLDS, holdSentence } from "../lib/holds";
 import { patchSearch } from "../lib/search";
@@ -138,7 +138,7 @@ export function RemediationsView() {
       />
       {state !== "content" ? (
         <Panel>
-          <div data-gated={state}>{state === "loading" ? <Loading /> : <Empty>{NOT_ENABLED}</Empty>}</div>
+          <div data-gated={state}>{state === "loading" ? <InlineLoading className="p-0" /> : <InlineEmpty className="p-0">{NOT_ENABLED}</InlineEmpty>}</div>
         </Panel>
       ) : (
         <div className="space-y-4" data-gated="content">
@@ -167,9 +167,9 @@ export function RemediationsView() {
               </Panel>
               <Panel bodyClassName="p-0" title="Remediations">
                 {!items ? (
-                  <Loading />
+                  <InlineLoading />
                 ) : items.length === 0 ? (
-                  <Empty>No remediations match.</Empty>
+                  <InlineEmpty>No remediations match.</InlineEmpty>
                 ) : (
                   <>
                     <DataTable manual bare columns={remediationColumns} data={items} getRowId={remediationKey} selectedId={open} onRowClick={(r) => openRow(r)} compact={inline} label="Remediations" />

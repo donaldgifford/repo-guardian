@@ -6,7 +6,7 @@ import { useMe } from "../../api/queries";
 import { readSidebarOpen, writeSidebarOpen } from "../../lib/sidebar";
 import { hasNoAccess } from "../../lib/viewmodel";
 import { AccessView } from "../../views/access";
-import { Loading } from "../common";
+import { InlineLoading } from "@donaldgifford/design-system/blocks/inline-state";
 import { CrumbLabelProvider } from "../page/Breadcrumbs";
 import { AppSidebar } from "./AppSidebar";
 import { AppTopBar } from "./AppTopBar";
@@ -22,7 +22,7 @@ export function Shell() {
   const [open, setOpen] = useState(readSidebarOpen);
   const [paletteOpen, setPaletteOpen] = useState(false);
   if (!me.data) {
-    return <Loading />;
+    return <InlineLoading className="p-0" />;
   }
   if (hasNoAccess(me.data)) {
     return <AccessView me={me.data} />;

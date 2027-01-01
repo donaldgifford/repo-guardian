@@ -1,1 +1,51 @@
-@import "@donaldgifford/design-system/globals.css";
+/*
+ * The design system's fonts, tokens, theme map and base layer, with no
+ * scan of the package (source(none)). Classes come from this directory
+ * and from one stylesheet per package part the app imports.
+ *
+ * A newly imported part from components/, blocks/ or shell/ needs its
+ * line below: parts/<kind>/<name>.css for the import <kind>/<name>.
+ * Nothing checks this. A missing line builds without error and the
+ * part renders unstyled (IMPL-0039, OQ4).
+ */
+@import "@donaldgifford/design-system/fonts.css";
+@import "@donaldgifford/design-system/core.css" source(none);
+
+@source "./";
+
+@import "@donaldgifford/design-system/parts/blocks/bar-buckets.css";
+@import "@donaldgifford/design-system/parts/blocks/bar-list.css";
+@import "@donaldgifford/design-system/parts/blocks/chart-card.css";
+@import "@donaldgifford/design-system/parts/blocks/data-table.css";
+@import "@donaldgifford/design-system/parts/blocks/details-grid.css";
+@import "@donaldgifford/design-system/parts/blocks/dist-bar.css";
+@import "@donaldgifford/design-system/parts/blocks/error-state.css";
+@import "@donaldgifford/design-system/parts/blocks/export-button.css";
+@import "@donaldgifford/design-system/parts/blocks/filter-chip.css";
+@import "@donaldgifford/design-system/parts/blocks/group-grid.css";
+@import "@donaldgifford/design-system/parts/blocks/inline-state.css";
+@import "@donaldgifford/design-system/parts/blocks/kpi.css";
+@import "@donaldgifford/design-system/parts/blocks/load-more.css";
+@import "@donaldgifford/design-system/parts/blocks/meter.css";
+@import "@donaldgifford/design-system/parts/blocks/option-rows.css";
+@import "@donaldgifford/design-system/parts/blocks/page-header.css";
+@import "@donaldgifford/design-system/parts/blocks/pair-bars.css";
+@import "@donaldgifford/design-system/parts/blocks/segmented-control.css";
+@import "@donaldgifford/design-system/parts/blocks/series-pills.css";
+@import "@donaldgifford/design-system/parts/blocks/sparkline.css";
+@import "@donaldgifford/design-system/parts/blocks/stat-strip.css";
+@import "@donaldgifford/design-system/parts/blocks/time.css";
+@import "@donaldgifford/design-system/parts/blocks/trend-chart.css";
+@import "@donaldgifford/design-system/parts/components/badge.css";
+@import "@donaldgifford/design-system/parts/components/breadcrumb.css";
+@import "@donaldgifford/design-system/parts/components/button.css";
+@import "@donaldgifford/design-system/parts/components/card.css";
+@import "@donaldgifford/design-system/parts/components/command.css";
+@import "@donaldgifford/design-system/parts/components/dialog.css";
+@import "@donaldgifford/design-system/parts/components/dropdown-menu.css";
+@import "@donaldgifford/design-system/parts/components/popover.css";
+@import "@donaldgifford/design-system/parts/components/separator.css";
+@import "@donaldgifford/design-system/parts/components/sidebar.css";
+@import "@donaldgifford/design-system/parts/shell/detail-panel.css";
+@import "@donaldgifford/design-system/parts/shell/sidebar.css";
+@import "@donaldgifford/design-system/parts/shell/top-bar.css";

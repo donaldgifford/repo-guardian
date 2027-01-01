@@ -233,11 +233,8 @@ jobs:
   ui:
     name: UI
     runs-on: ubuntu-latest
-    # packages: read lets GITHUB_TOKEN fetch @donaldgifford/* from GitHub
-    # Packages (IMPL-0037).
     permissions:
       contents: read
-      packages: read
     needs: changes
     if: needs.changes.outputs.ui == 'true' || needs.changes.outputs.workflows == 'true'
     steps:
@@ -249,8 +246,6 @@ jobs:
 
       - name: Install dependencies
         run: make ui-install
-        env:
-          NPM_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Typecheck and check the generated API types are current
         run: make lint-ui
@@ -267,11 +262,8 @@ jobs:
   ui-e2e:
     name: UI e2e
     runs-on: ubuntu-latest
-    # packages: read lets GITHUB_TOKEN fetch @donaldgifford/* from GitHub
-    # Packages (IMPL-0037).
     permissions:
       contents: read
-      packages: read
     needs: changes
     if: >-
       needs.changes.outputs.ui == 'true' || needs.changes.outputs.go == 'true' ||
@@ -285,8 +277,6 @@ jobs:
 
       - name: Install dependencies
         run: make ui-install
-        env:
-          NPM_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Install Chromium
         run: cd ui && bunx playwright install --with-deps chromium
@@ -486,11 +476,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.ui == 'true' || needs.changes.outputs.docker == 'true' || needs.changes.outputs.workflows ==
       'true'
-    # packages: read lets GITHUB_TOKEN fetch @donaldgifford/* from GitHub
-    # Packages for the image's bun install (IMPL-0037).
     permissions:
       contents: read
-      packages: read
     steps:
       - uses: actions/checkout@v7
 
@@ -504,10 +491,6 @@ jobs:
       # so a broken UI image fails the pull request, not the release.
       - name: Build UI image (multi-arch, no push)
         uses: docker/bake-action@v7
-        # Mounted by the bake target as the NPM_TOKEN build secret: in the
-        # build stage's bun install only, never a layer or an argument.
-        env:
-          NPM_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           targets: ui-ci
           source: .

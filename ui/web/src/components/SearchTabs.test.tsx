@@ -7,7 +7,9 @@ import { act, cleanup, render, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 
-import { SearchTabs, Tabs } from "./SegmentedTabs";
+import { SegmentedControl } from "@donaldgifford/design-system/blocks/segmented-control";
+
+import { SearchTabs } from "./SearchTabs";
 
 withDOM(cleanup);
 const user = () => userEvent.setup({ pointerEventsCheck: 0, document });
@@ -23,7 +25,7 @@ test("with no panel the tabs render, and only the selected tab is in the Tab ord
   const { getByRole, getAllByRole, queryAllByRole } = render(
     <>
       <button type="button">before</button>
-      <Tabs label="Range" value="7d" onChange={() => {}} options={options} />
+      <SegmentedControl label="Range" value="7d" onValueChange={() => {}} options={options} />
       <button type="button">after</button>
     </>,
   );
@@ -69,15 +71,15 @@ test("SearchTabs write the search param and drop it for the default", async () =
   await waitFor(() => expect(router.state.location.search).toEqual({}));
 });
 
-test("Tabs are one Tab stop: arrows move selection and focus along the row, Home and End jump", async () => {
+test("the segments are one Tab stop: arrows move selection and focus along the row, Home and End jump", async () => {
   const u = user();
   function Host() {
     const [value, setValue] = useState("7d");
     return (
-      <Tabs
+      <SegmentedControl
         label="Range"
         value={value}
-        onChange={setValue}
+        onValueChange={setValue}
         options={[
           { value: "1d", label: "1d" },
           { value: "7d", label: "7d" },

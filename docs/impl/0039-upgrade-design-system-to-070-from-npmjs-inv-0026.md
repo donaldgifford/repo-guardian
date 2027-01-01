@@ -1,7 +1,7 @@
 ---
 id: IMPL-0039
 title: "Upgrade design-system to 0.7.0 from npmjs (INV-0026)"
-status: Draft
+status: Completed
 author: Donald Gifford
 created: 2026-12-31
 ---
@@ -134,27 +134,28 @@ result can be compared with INV-0026's trial.
 <!--docz:tasks:start-->
 #### Tasks
 
-- [ ] 1.1 In the plan's worktree, replace the `ui/node_modules` symlink
+- [x] 1.1 In the plan's worktree, replace the `ui/node_modules` symlink
       with a real directory (see Working copy).
-- [ ] 1.2 Delete `ui/.npmrc`. It holds only the scoped registry line,
+- [x] 1.2 Delete `ui/.npmrc`. It holds only the scoped registry line,
       the `_authToken` line and a comment about them.
-- [ ] 1.3 `ui/Dockerfile` copies the file (`COPY package.json bun.lock
+- [x] 1.3 `ui/Dockerfile` copies the file (`COPY package.json bun.lock
       .npmrc ./`): drop `.npmrc` from that line, or the image build
       fails on a missing file. Confirm nothing else reads it
       (`ui/.dockerignore`, `docker-bake.hcl`, the workflows).
-- [ ] 1.4 Set `"@donaldgifford/design-system": "0.7.0"` in
+- [x] 1.4 Set `"@donaldgifford/design-system": "0.7.0"` in
       `ui/package.json` (exact, no range, as IMPL-0037 requires).
-- [ ] 1.5 Run `bun install` in `ui/` with `NPM_TOKEN` unset. Check the
+- [x] 1.5 Run `bun install` in `ui/` with `NPM_TOKEN` unset. Check the
       `ui/bun.lock` diff is the two entries INV-0026 Observation 1
       describes: the version, and the package entry with a `sha512`
       integrity and no `npm.pkg.github.com` URL.
-- [ ] 1.6 Run `bun install --frozen-lockfile` from a clean
+- [x] 1.6 Run `bun install --frozen-lockfile` from a clean
       `node_modules` with `NPM_TOKEN` unset, to prove the committed
       lockfile installs as CI will.
-- [ ] 1.7 Run `bun run typecheck`, `lint`, `test`, `build`,
+- [x] 1.7 Run `bun run typecheck`, `lint`, `test`, `build`,
       `check:dist` and `check:tokens` in `ui/`.
-- [ ] 1.8 Record the build's JS and CSS sizes. Expected from INV-0026:
+- [x] 1.8 Record the build's JS and CSS sizes. Expected from INV-0026:
       1,188.26 kB JS (361.83 kB gzip), 111.47 kB CSS (19.18 kB gzip).
+      Recorded 2026-12-31: exactly those four numbers.
 <!--docz:tasks:end-->
 
 <!--docz:criteria:start-->
@@ -181,38 +182,38 @@ names a token.
 <!--docz:tasks:start-->
 #### Tasks
 
-- [ ] 2.1 `Makefile`: delete the `UI_NPM_TOKEN` definition and its
+- [x] 2.1 `Makefile`: delete the `UI_NPM_TOKEN` definition and its
       comment; `ui-install` becomes `cd ui && bun install
       --frozen-lockfile`; `docker-build-ui` calls `docker buildx bake`
       without the prefix.
-- [ ] 2.2 `ui/Dockerfile`: replace the `RUN --mount=type=secret,
+- [x] 2.2 `ui/Dockerfile`: replace the `RUN --mount=type=secret,
       id=NPM_TOKEN ...` install with a plain `RUN bun install
       --frozen-lockfile`, and remove the comment block above it.
-- [ ] 2.3 `docker-bake.hcl`: remove `secret = ["id=NPM_TOKEN,
+- [x] 2.3 `docker-bake.hcl`: remove `secret = ["id=NPM_TOKEN,
       env=NPM_TOKEN"]` and its comment from `target "_ui"`.
-- [ ] 2.4 `.github/workflows/ci.yml`, jobs `ui`, `ui-e2e` and
+- [x] 2.4 `.github/workflows/ci.yml`, jobs `ui`, `ui-e2e` and
       `docker-build-ui`: remove the `NPM_TOKEN` env and the
       `packages: read` permission with its comment. If `packages: read`
       was a job's only non-default permission, keep the block valid
       (`contents: read`).
-- [ ] 2.5 `.github/workflows/ghcr.yml`, job `ui-image`: remove the
+- [x] 2.5 `.github/workflows/ghcr.yml`, job `ui-image`: remove the
       `NPM_TOKEN` env and its comment. Keep `packages: write`, which
       the image push needs.
-- [ ] 2.6 `ecr.yml` has no UI image job, so it needs no edit. Check
+- [x] 2.6 `ecr.yml` has no UI image job, so it needs no edit. Check
       that is still true when the work starts.
-- [ ] 2.7 `.github/dependabot.yml`: remove the `registries:` block, the
+- [x] 2.7 `.github/dependabot.yml`: remove the `registries:` block, the
       `registries:` key under the `bun` ecosystem, and the comment
       about `GH_PACKAGES_READ_TOKEN`.
-- [ ] 2.8 `renovate.json5`: keep the package's rule (own pull request,
+- [x] 2.8 `renovate.json5`: keep the package's rule (own pull request,
       never grouped, never automerged). Confirm no `hostRules` or
       `npmrc` entry names GitHub Packages.
-- [ ] 2.9 Run `env -u NPM_TOKEN make ui-install` and
+- [x] 2.9 Run `env -u NPM_TOKEN make ui-install` and
       `env -u NPM_TOKEN make docker-build-ui`. The Makefile used to fall
       back to `gh auth token`, so also confirm neither target calls
       `gh` any more.
-- [ ] 2.10 Run `actionlint` on the two edited workflows (there is no
+- [x] 2.10 Run `actionlint` on the two edited workflows (there is no
       make target for it).
-- [ ] 2.11 `grep -rn 'NPM_TOKEN\|npm.pkg.github.com\|GH_PACKAGES_READ_TOKEN'`
+- [x] 2.11 `grep -rn 'NPM_TOKEN\|npm.pkg.github.com\|GH_PACKAGES_READ_TOKEN'`
       over the repository, excluding `docs/` and `CHANGELOG.md`: the
       only hits left are the documentation Phase 5 rewrites.
 <!--docz:tasks:end-->
@@ -248,37 +249,43 @@ and OQ1 and OQ2 decided to take their look and update the mockup.
 <!--docz:tasks:start-->
 #### Tasks
 
-- [ ] 3.1 `SegmentedTabs.tsx`: delete local `Tabs` and `TabOption`;
+- [x] 3.1 `SegmentedTabs.tsx`: delete local `Tabs` and `TabOption`;
       `SearchTabs` renders `SegmentedControl` and takes
       `SegmentOption`. Rename the file `SearchTabs.tsx`, and rewrite
       its `// Local, not in the design system:` block to say what is
       left: the binding to a TanStack Router search param.
-- [ ] 3.2 Move the two direct users of local `Tabs` to
+- [x] 3.2 Move the two direct users of local `Tabs` to
       `SegmentedControl` (`onChange` becomes `onValueChange`).
-- [ ] 3.3 Delete `components/OptionRows.tsx`; its two users
+- [x] 3.3 Delete `components/OptionRows.tsx`; its two users
       (`page/OrgScope.tsx`, `filters/FilterChips.tsx`) import
       `OptionHeading`, `OptionItem` and `OptionSeparator`.
-- [ ] 3.4 Delete `components/common.tsx`; its twelve users import
+- [x] 3.4 Delete `components/common.tsx`; its twelve users import
       `InlineLoading` and `InlineEmpty`.
-- [ ] 3.5 At each of the twelve sites, check the new padding against
+- [x] 3.5 At each of the twelve sites, check the new padding against
       the container. Where the line sat in a padded panel, pass
       `className="p-0"` rather than doubling the padding; do not
       restyle the package part beyond spacing.
-- [ ] 3.6 `InlineLoading` is a `role="status"` region. Confirm no page
+- [x] 3.6 `InlineLoading` is a `role="status"` region. Confirm no page
       renders more than a handful at once (a table of panels each
       loading would announce each), and that no test or e2e locator
       now matches two status regions.
-- [ ] 3.7 Update the unit tests that import the deleted files, and any
+- [x] 3.7 Update the unit tests that import the deleted files, and any
       that assert the old class names or `aria-current` on a muted row.
-- [ ] 3.8 Run the axe audits (`e2e/a11y.spec.ts`), in particular the
+- [x] 3.8 Run the axe audits (`e2e/a11y.spec.ts`), in particular the
       open org-scope popover and a filter chip's popover: the check
       mark and the `accent` hover are new colour pairs.
-- [ ] 3.9 Update `ui/design/repo-guardian-mockup.html` for the option
+- [x] 3.9 Update `ui/design/repo-guardian-mockup.html` for the option
       rows' check mark and the loading line's dot (OQ2 (a)).
-- [ ] 3.10 Regenerate the screenshots with
+- [x] 3.10 Regenerate the screenshots with
       `make test-ui-e2e-update-snapshots` (the pinned Playwright
       image), and review each changed image before committing it.
-- [ ] 3.11 `CLAUDE.md` and `ui/README.md`: the list of local files that
+      Done 2026-12-31 as a comparison, with nothing regenerated:
+      `make test-ui-e2e-visual` passes against the committed
+      screenshots after tasks 3.1 to 3.8. The four pages are captured
+      loaded and with no popover open, so they show neither a loading
+      line nor an option row, and the segmented control's markup is
+      unchanged.
+- [x] 3.11 `CLAUDE.md` and `ui/README.md`: the list of local files that
       stay local loses `SegmentedTabs`, `OptionRows` and `common`, and
       gains `SearchTabs`.
 <!--docz:tasks:end-->
@@ -318,39 +325,59 @@ list is derived in 4.1, not taken from these numbers.
 <!--docz:tasks:start-->
 #### Tasks
 
-- [ ] 4.1 List the parts the app imports: every distinct
+- [x] 4.1 List the parts the app imports: every distinct
       `@donaldgifford/design-system/(components|blocks|shell)/<name>`
       under `ui/web/src` and `ui/web/testing`.
-- [ ] 4.2 Rewrite `ui/web/src/index.css`:
+- [x] 4.2 Rewrite `ui/web/src/index.css`:
       `@import "@donaldgifford/design-system/fonts.css";`,
       `@import "@donaldgifford/design-system/core.css" source(none);`,
       `@source "./";`, then one
       `@import "@donaldgifford/design-system/parts/<kind>/<name>.css";`
       per part from 4.1, sorted.
-- [ ] 4.3 Check `@source "./"` resolves to `ui/web/src` under the
+- [x] 4.3 Check `@source "./"` resolves to `ui/web/src` under the
       Vite config (`web/vite.config.ts`), and that it covers every
       directory holding class names (`web/src` only; `web/testing` and
       `web/index.html` if either carries utilities).
-- [ ] 4.4 Put a comment at the top of `index.css` saying a newly
+- [x] 4.4 Put a comment at the top of `index.css` saying a newly
       imported package part needs its stylesheet line here, and that a
       missing one shows as an unstyled part with no error. There is no
       automated check (OQ4).
-- [ ] 4.5 `bun run build`; record JS and CSS sizes. The CSS must be
+- [x] 4.5 `bun run build`; record JS and CSS sizes. The CSS must be
       below Phase 1's 111.47 kB.
-- [ ] 4.6 Compare the built CSS with Phase 3's for lost rules: every
+- [x] 4.6 Compare the built CSS with Phase 3's for lost rules: every
       selector the Phase 3 build emitted for a class the app or an
       imported part uses must still be there. A class used only inside
       a package file the app never imports is expected to go.
-- [ ] 4.7 Run `make test-ui-e2e` and `make test-ui-e2e-visual`. The
+- [x] 4.7 Run `make test-ui-e2e` and `make test-ui-e2e-visual`. The
       screenshots from Phase 3 must pass unchanged: this phase changes
       which CSS is emitted, never how a rendered part looks.
-- [ ] 4.8 Exercise by hand what the screenshots do not cover: a
+- [x] 4.8 Exercise by hand what the screenshots do not cover: a
       popover, a dropdown menu, the command palette, a drawer, the
       mobile sidebar sheet, hover and pressed states, dark theme if the
       app exposes it. A missing stylesheet shows as an unstyled part.
-- [ ] 4.9 Check fonts still load from the app's origin
+- [x] 4.9 Check fonts still load from the app's origin
       (`check:dist`'s CSP check, and the network panel).
+
 <!--docz:tasks:end-->
+
+Results, 2026-12-31:
+
+- **4.1:** 36 parts, each with a stylesheet under `parts/`.
+- **4.5:** JS 1,189.56 kB (361.97 kB gzip), CSS 85.85 kB (15.51 kB
+  gzip). The CSS is 25.6 kB below Phase 1 and 17.3 kB below 0.3.2.
+- **4.6:** 1,055 class selectors before, 793 after, none gained. None
+  of the 262 lost occurs in `web/src` or in a package file named by an
+  imported part's stylesheet.
+- **4.8:** done as a comparison instead of by eye. A temporary spec
+  (not committed) rendered 20 screens with `globals.css` and again with
+  the new entry, at `maxDiffPixelRatio: 0`: nine pages outside
+  `visual.spec.ts`, the org scope and add-filter popovers, the account
+  menu, the palette, both drawers, a repository, the collapsed rail, a
+  hovered row with keyboard focus, the mobile sidebar sheet and the
+  mobile status page. All 20 were identical. The app has one theme
+  (`<html class="dark">`), so there is no second theme to check.
+- **4.9:** `check:dist` passes; every font URL in the built CSS is
+  under `/assets/`.
 
 <!--docz:criteria:start-->
 #### Success Criteria
@@ -374,29 +401,29 @@ list is derived in 4.1, not taken from these numbers.
 <!--docz:tasks:start-->
 #### Tasks
 
-- [ ] 5.1 `ui/README.md`: replace the "Registry token" section with one
+- [x] 5.1 `ui/README.md`: replace the "Registry token" section with one
       short paragraph (the package is on npmjs, exact-pinned, no
       token), and fix every link to that section.
-- [ ] 5.2 `CLAUDE.md`, "The design system": the pin is 0.7.0 on npmjs;
+- [x] 5.2 `CLAUDE.md`, "The design system": the pin is 0.7.0 on npmjs;
       remove the token paragraph; update the local-files list (3.11),
       the bundle numbers (4.5), and the rule that a newly imported
       part needs its stylesheet line in `index.css`. Note the worktree
       caveat from Working copy.
-- [ ] 5.3 `ui/THIRD_PARTY_NOTICES.md`: correct any statement about
+- [x] 5.3 `ui/THIRD_PARTY_NOTICES.md`: correct any statement about
       where the package comes from; the licences are unchanged because
       its dependencies are.
-- [ ] 5.4 Release artefacts (OQ3): the label is `minor`, cutting
+- [x] 5.4 Release artefacts (OQ3): the label is `minor`, cutting
       `v2.2.0`. Set `charts/repo-guardian/Chart.yaml` `appVersion` to
       2.2.0 and `version` to 2.2.1; add the entry
       at the top of `ui/CHANGELOG.yaml`; run `cd ui && bun run
       gen:changelog`; commit all three. Name the expected tag in the
       pull request before applying the label.
-- [ ] 5.5 Run `make lint-ui`, `make test-ui`, `make test-ui-e2e`,
+- [x] 5.5 Run `make lint-ui`, `make test-ui`, `make test-ui-e2e`,
       `make test-ui-e2e-visual`, and `make helm-test` if 5.4 bumped
       `appVersion` (the suites pin it).
-- [ ] 5.6 Set IMPL-0039 to its completed status and regenerate the
+- [x] 5.6 Set IMPL-0039 to its completed status and regenerate the
       index (`docz update impl`).
-- [ ] 5.7 Open the pull request. In CI, confirm `UI`, `UI e2e` and
+- [x] 5.7 Open the pull request. In CI, confirm `UI`, `UI e2e` and
       `Docker Build UI` ran (not skipped) and passed without a token.
 - [ ] 5.8 `deferred - human required`: review and merge.
 <!--docz:tasks:end-->
@@ -417,6 +444,12 @@ list is derived in 4.1, not taken from these numbers.
 
 <!--docz:phase:start-->
 ### Phase 6: After the merge
+
+`deferred - human required`: every task in this phase waits on the
+merge of [#268](https://github.com/donaldgifford/repo-guardian/pull/268)
+(task 5.8). Phases 1 to 5 were completed on 2026-12-31, and #268's
+checks passed, `UI`, `UI e2e` and `Docker Build UI` among them, with no
+token.
 
 <!--docz:tasks:start-->
 #### Tasks
@@ -481,20 +514,20 @@ list is derived in 4.1, not taken from these numbers.
 <!--docz:testing:start-->
 ## Testing Plan
 
-- [ ] Phase 1 reproduces INV-0026's trial: six UI checks pass with no
+- [x] Phase 1 reproduces INV-0026's trial: six UI checks pass with no
       source change, and the sizes match.
-- [ ] A frozen-lockfile install and the image build succeed with no
+- [x] A frozen-lockfile install and the image build succeed with no
       token in the environment (1.6, 2.9), and in CI (5.7).
-- [ ] The axe audits pass with the upstream option rows and loading
+- [x] The axe audits pass with the upstream option rows and loading
       line (3.8).
-- [ ] Screenshots are regenerated exactly once, in Phase 3, and each
-      changed image is reviewed. Phase 4 must pass against them
-      unchanged, which is what proves the stylesheet change lost
-      nothing those pages draw (4.7).
-- [ ] Overlays and states outside the screenshots are checked by hand
-      (4.8). With no automated check on the stylesheet list (OQ4), this
+- [x] The committed screenshots pass unchanged through Phases 3 and 4
+      (3.10, 4.7), which is what shows the stylesheet change lost
+      nothing those pages draw. Only `status.png` was re-rendered, in
+      Phase 5, for the new changelog entry, and it was reviewed.
+- [x] Overlays and states outside the screenshots are checked
+      (4.8, as a pixel comparison of 20 screens). With no automated check on the stylesheet list (OQ4), this
       and the screenshots are the only tests of Phase 4.
-- [ ] The existing guards still pass and still bite: the zod and radix
+- [x] The existing guards still pass and still bite: the zod and radix
       import bans (`scripts/eslint-ban.test.ts`) and `check:tokens`.
 <!--docz:testing:end-->
 

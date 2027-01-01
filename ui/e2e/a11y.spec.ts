@@ -145,3 +145,23 @@ test("the account menu and the palette have no axe violations", async ({ page })
   await settled(page.getByRole("dialog"));
   await audit(page);
 });
+
+// The pickers' rows are the design system's option rows (IMPL-0039):
+// the current row's check mark and the accent hover are its colours.
+test("the org scope and filter pickers have no axe violations", async ({ page }) => {
+  await signIn(page, "/controls?org=acme");
+  await page.getByRole("button", { name: /^Org scope/ }).click();
+  const scope = page.getByRole("dialog", { name: "Org scope" });
+  await expect(scope.locator('[aria-current="true"]')).toBeVisible();
+  await settled(scope);
+  await audit(page);
+  await page.keyboard.press("Escape");
+  await expect(scope).toHaveCount(0);
+
+  await page.goto("/findings");
+  await page.getByRole("button", { name: "Add filter" }).click();
+  const filters = page.getByRole("dialog", { name: "Add filter" });
+  await expect(filters).toBeVisible();
+  await settled(filters);
+  await audit(page);
+});

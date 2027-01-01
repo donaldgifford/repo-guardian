@@ -10,7 +10,7 @@ import { PairBars, pairTable } from "@donaldgifford/design-system/blocks/pair-ba
 import { Sparkline } from "@donaldgifford/design-system/blocks/sparkline";
 import { TrendChart, trendTable } from "@donaldgifford/design-system/blocks/trend-chart";
 import { ChartCard } from "@donaldgifford/design-system/blocks/chart-card";
-import { Empty, Loading } from "../components/common";
+import { InlineEmpty, InlineLoading } from "@donaldgifford/design-system/blocks/inline-state";
 import { ExportButton } from "@donaldgifford/design-system/blocks/export-button";
 import { gatedContent, NOT_ENABLED } from "../components/GatedPanel";
 import { OrgScope, useOrgScope } from "../components/page/OrgScope";
@@ -59,7 +59,7 @@ export function FleetView() {
   const percentSeries = useMemo(() => (series === "percent" ? points : pickSeries(fleetHistory.data?.items ?? [], "percent")), [fleetHistory.data, points, series]);
   const perControl = useMemo(() => byControl(controlHistory.data?.items ?? []), [controlHistory.data]);
   if (!summary.data) {
-    return <Loading />;
+    return <InlineLoading className="p-0" />;
   }
   const s = summary.data;
   // /summary is the fleet; with one org in scope the strip's tracked,
@@ -135,7 +135,7 @@ export function FleetView() {
                 value: k === "percent" ? formatPercent(posture.percent) : posture[k].toLocaleString(),
               }))}
             />
-            {fleetHistory.data ? <TrendChart points={points} unit={spec.unit} color={spec.color} series={spec.label} rangeDays={days} height={200} label={`${spec.label} over the last ${days} days`} /> : <Loading />}
+            {fleetHistory.data ? <TrendChart points={points} unit={spec.unit} color={spec.color} series={spec.label} rangeDays={days} height={200} label={`${spec.label} over the last ${days} days`} /> : <InlineLoading className="p-0" />}
           </ChartCard>
           <Panel
             title="Finding age"
@@ -159,9 +159,9 @@ export function FleetView() {
         <div className="grid gap-4 lg:grid-cols-3">
           <Panel title="Worst controls" subtitle="Lowest measured compliance; delta over the range.">
             {!worst ? (
-              <Loading />
+              <InlineLoading className="p-0" />
             ) : worst.length === 0 ? (
-              <Empty>Nothing measured yet.</Empty>
+              <InlineEmpty className="p-0">Nothing measured yet.</InlineEmpty>
             ) : (
               // Same row metrics as the Parked by reason bar list beside it
               // (12.5px text, 4px to the bar, an 8px bar slot, 8px between
@@ -202,7 +202,7 @@ export function FleetView() {
               </>
             }
           >
-            {s.parked_by_reason.length === 0 ? <Empty>Nothing parked.</Empty> : <BarList label="Parked repositories by reason" color="var(--color-warning)" items={s.parked_by_reason.map((p) => ({ label: humanize(p.reason), value: p.count }))} />}
+            {s.parked_by_reason.length === 0 ? <InlineEmpty className="p-0">Nothing parked.</InlineEmpty> : <BarList label="Parked repositories by reason" color="var(--color-warning)" items={s.parked_by_reason.map((p) => ({ label: humanize(p.reason), value: p.count }))} />}
           </Panel>
           <Panel title="Assignments" subtitle="Every assignment lands in exactly one bucket.">
             <PostureBar posture={posture} label="Fleet assignments by bucket" />
@@ -219,7 +219,7 @@ export function FleetView() {
             bodyClassName="p-0"
             right={<ExportButton name="controls" filename="repo-guardian-controls" filter={{ org }} columns={controlsCsv} rows={controls.data?.items} />}
           >
-            {controls.data ? <DataTable sortable={false} bare columns={byControlColumns(perControl)} data={controls.data.items} getRowId={(c) => c.id} empty="No control is assigned yet." label="Controls" /> : <Loading />}
+            {controls.data ? <DataTable sortable={false} bare columns={byControlColumns(perControl)} data={controls.data.items} getRowId={(c) => c.id} empty="No control is assigned yet." label="Controls" /> : <InlineLoading />}
           </Panel>
           {org ? (
             <Panel
@@ -232,7 +232,7 @@ export function FleetView() {
               bodyClassName="p-0"
               right={<ExportButton name="exclusions" filename="repo-guardian-exclusions" filter={{ org }} columns={exclusionsCsv} rows={orgDetail.data?.exclusions} />}
             >
-              {!orgDetail.data ? <Loading /> : orgDetail.data.exclusions.length === 0 ? <Empty>Nothing excluded in {org}.</Empty> : <DataTable sortable={false} bare columns={exclusionColumns} data={orgDetail.data.exclusions} getRowId={(e) => `${e.repository}/${e.control_id ?? ""}`} label="Exclusions" />}
+              {!orgDetail.data ? <InlineLoading /> : orgDetail.data.exclusions.length === 0 ? <InlineEmpty>Nothing excluded in {org}.</InlineEmpty> : <DataTable sortable={false} bare columns={exclusionColumns} data={orgDetail.data.exclusions} getRowId={(e) => `${e.repository}/${e.control_id ?? ""}`} label="Exclusions" />}
             </Panel>
           ) : (
             <Panel
@@ -245,7 +245,7 @@ export function FleetView() {
               bodyClassName="p-0"
               right={<ExportButton name="orgs" filename="repo-guardian-orgs" columns={orgsCsv} rows={orgs.data?.items} />}
             >
-              {orgs.data ? <DataTable sortable={false} bare columns={orgColumns} data={[...orgs.data.items].sort((a, b) => b.tracked - a.tracked)} getRowId={(o) => o.org} empty="No org is visible to you." label="Orgs" /> : <Loading />}
+              {orgs.data ? <DataTable sortable={false} bare columns={orgColumns} data={[...orgs.data.items].sort((a, b) => b.tracked - a.tracked)} getRowId={(o) => o.org} empty="No org is visible to you." label="Orgs" /> : <InlineLoading />}
             </Panel>
           )}
         </div>
@@ -331,7 +331,7 @@ export function OpenPRsPanel({ enabled, buckets, org, className }: { enabled: bo
       table={bucketsTable(buckets.map((b) => ({ label: b.bucket, value: b.count })), "open PRs")}
       {...(className === undefined ? {} : { className })}
     >
-      <div data-gated={state}>{state === "content" ? content : state === "loading" ? <Loading /> : <Empty>{state === "not_enabled" ? NOT_ENABLED : "No open pull requests."}</Empty>}</div>
+      <div data-gated={state}>{state === "content" ? content : state === "loading" ? <InlineLoading className="p-0" /> : <InlineEmpty className="p-0">{state === "not_enabled" ? NOT_ENABLED : "No open pull requests."}</InlineEmpty>}</div>
     </ChartCard>
   );
 }
@@ -354,7 +354,7 @@ export function ThroughputPanel({ enabled, days, className }: { enabled: boolean
       {...(className === undefined ? {} : { className })}
     >
       <div data-gated={state}>
-        {state === "content" ? days ? <PairBars days={pairs} series={labels} height={160} label="Pull requests opened and closed per day" /> : <Loading /> : state === "loading" ? <Loading /> : <Empty>{state === "not_enabled" ? NOT_ENABLED : "No pull request activity in 14 days."}</Empty>}
+        {state === "content" ? days ? <PairBars days={pairs} series={labels} height={160} label="Pull requests opened and closed per day" /> : <InlineLoading className="p-0" /> : state === "loading" ? <InlineLoading className="p-0" /> : <InlineEmpty className="p-0">{state === "not_enabled" ? NOT_ENABLED : "No pull request activity in 14 days."}</InlineEmpty>}
       </div>
     </ChartCard>
   );

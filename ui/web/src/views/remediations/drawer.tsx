@@ -4,7 +4,7 @@ import { Link } from "@tanstack/react-router";
 import type { Schemas } from "../../api/client";
 import { fetchAllRemediations, openPullRequestsCap, useRepositoryEvents } from "../../api/queries";
 import { HoldBadge, RemediationStateBadge } from "../../components/badges";
-import { Loading } from "../../components/common";
+import { InlineLoading } from "@donaldgifford/design-system/blocks/inline-state";
 import { useCrumbLabel } from "../../components/page/Breadcrumbs";
 import { ExternalLink } from "../../components/posture";
 import { Time } from "@donaldgifford/design-system/blocks/time";
@@ -87,7 +87,7 @@ export function RemediationDrawer({ open, loaded, inline, onClose, returnFocusTo
         ) : undefined
       }
     >
-      {r ? <RemediationBody remediation={r} /> : lookup.isFetched || lookup.isError ? <p className="text-sm text-muted-foreground">This remediation is not visible: it is outside your orgs, past the listing cap, or gone.</p> : <Loading />}
+      {r ? <RemediationBody remediation={r} /> : lookup.isFetched || lookup.isError ? <p className="text-sm text-muted-foreground">This remediation is not visible: it is outside your orgs, past the listing cap, or gone.</p> : <InlineLoading className="p-0" />}
     </DetailPanel>
   );
 }
@@ -184,7 +184,7 @@ function RemediationBody({ remediation: r }: { remediation: Schemas["Remediation
       ) : null}
       <DetailSection title="Timeline">
         {!events.data ? (
-          <Loading />
+          <InlineLoading className="p-0" />
         ) : timeline.length === 0 ? (
           <p className="text-xs text-muted-foreground">No events yet.</p>
         ) : (

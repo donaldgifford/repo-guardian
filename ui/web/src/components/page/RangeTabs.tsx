@@ -1,7 +1,8 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
 
+import { SegmentedControl } from "@donaldgifford/design-system/blocks/segmented-control";
+
 import { DAYS, type Days, DEFAULT_DAYS, parseDays, type RangeSearch } from "../../lib/range";
-import { Tabs } from "../SegmentedTabs";
 
 const options = DAYS.map((d) => ({ value: String(d), label: `${d}d` }));
 
@@ -21,5 +22,5 @@ export function RangeTabs() {
     const next = parseDays(v);
     void navigate({ to: ".", search: (prev: RangeSearch): RangeSearch => ({ ...prev, days: next === DEFAULT_DAYS ? undefined : next }) });
   };
-  return <Tabs label="Range" options={options} value={String(days)} onChange={setDays} />;
+  return <SegmentedControl label="Range" options={options} value={String(days)} onValueChange={setDays} />;
 }

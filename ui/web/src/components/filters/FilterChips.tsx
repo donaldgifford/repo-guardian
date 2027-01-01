@@ -3,7 +3,7 @@ import { useState } from "react";
 import { NOT_ENABLED } from "../GatedPanel";
 import { FilterChip as Chip } from "@donaldgifford/design-system/blocks/filter-chip";
 import { Popover, PopoverContent, PopoverTrigger } from "@donaldgifford/design-system/components/popover";
-import { PopoverHeading, PopoverItem, PopoverSeparator } from "../OptionRows";
+import { OptionHeading, OptionItem, OptionSeparator } from "@donaldgifford/design-system/blocks/option-rows";
 import { chipsFromSearch, FILTER_KEYS, FILTER_OPTIONS, type FilterKey, type FilterValues, patchFor } from "./model";
 
 export interface FilterOptions {
@@ -74,7 +74,7 @@ function OptionList({ filter, value, options, onPick }: { filter: FilterKey; val
   const shown = query === "" ? options : options.filter((o) => o.includes(query));
   return (
     <>
-      <PopoverHeading>{filter.replace("_", " ")}</PopoverHeading>
+      <OptionHeading>{filter.replace("_", " ")}</OptionHeading>
       {open ? (
         <input
           aria-label={`${filter} value`}
@@ -89,16 +89,16 @@ function OptionList({ filter, value, options, onPick }: { filter: FilterKey; val
       ) : null}
       <div className="max-h-72 overflow-y-auto">
         {shown.map((o) => (
-          <PopoverItem key={o} current={o === value} className="font-mono text-xs" onClick={() => onPick(o)}>
+          <OptionItem key={o} current={o === value} className="font-mono text-xs" onClick={() => onPick(o)}>
             {o}
-          </PopoverItem>
+          </OptionItem>
         ))}
         {shown.length === 0 ? <p className="px-2 py-1.5 text-xs text-muted-foreground">{open ? "Press Enter to use the typed value." : "No options."}</p> : null}
       </div>
       {value !== undefined ? (
         <>
-          <PopoverSeparator />
-          <PopoverItem onClick={() => onPick(undefined)}>Clear filter</PopoverItem>
+          <OptionSeparator />
+          <OptionItem onClick={() => onPick(undefined)}>Clear filter</OptionItem>
         </>
       ) : null}
     </>
@@ -157,13 +157,13 @@ function AddChip({
       <PopoverContent aria-label="Add filter" className="w-auto min-w-[200px] gap-0 p-1.5 text-[13px]" align="start" sideOffset={6}>
         {editing === undefined ? (
           <>
-            <PopoverHeading>Filter by</PopoverHeading>
+            <OptionHeading>Filter by</OptionHeading>
             {keys.map((k) => {
               const reason = reasonFor(k);
               return (
-                <PopoverItem key={k} className="font-mono text-xs disabled:opacity-50" disabled={reason !== undefined} title={reason} onClick={() => setEditing(k)} {...(reason === undefined ? {} : { detail: reason })}>
+                <OptionItem key={k} className="font-mono text-xs disabled:opacity-50" disabled={reason !== undefined} title={reason} onClick={() => setEditing(k)} {...(reason === undefined ? {} : { detail: reason })}>
                   {k}
-                </PopoverItem>
+                </OptionItem>
               );
             })}
           </>

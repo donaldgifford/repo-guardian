@@ -4,6 +4,57 @@ All notable changes to this project are documented here. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [2.2.0] - 2027-01-01
+
+### Features
+
+- *(ui)* IMPL-0039 1.4-1.5 pin design-system 0.7.0 from npmjs
+
+### Refactor
+
+- *(ui)* IMPL-0039 3.1-3.2 use the design system's SegmentedControl
+- *(ui)* IMPL-0039 3.3 use the design system's option rows in the pickers
+- *(ui)* IMPL-0039 3.4-3.5 use the design system's inline loading and empty lines
+
+### Documentation
+
+- *(changelog)* Update root CHANGELOG for v2.1.1
+- *(inv)* INV-0026 design-system 0.3.2 to 0.7.0 and the move to npmjs
+- *(impl)* IMPL-0039 upgrade design-system to 0.7.0 from npmjs
+- *(impl)* Record IMPL-0039's open-question decisions
+- *(impl)* IMPL-0039 1.1 give the worktree its own ui/node_modules
+- *(impl)* IMPL-0039 1.6-1.8 frozen install, UI checks and bundle sizes at 0.7.0
+- *(impl)* IMPL-0039 2.9-2.11 token-free install and image build verified
+- *(impl)* IMPL-0039 3.6-3.7 status regions and unit tests checked
+- *(ui)* IMPL-0039 3.9 mockup picker rows follow the design system's option rows
+- *(impl)* IMPL-0039 3.10 screenshots pass unchanged after the component swaps
+- IMPL-0039 3.11 local-files list after the component swaps
+- IMPL-0039 5.1-5.3 the design system is on npmjs, with no token
+- *(impl)* IMPL-0039 5.5-5.6 verification run and status Completed
+- *(impl)* IMPL-0039 move Phase 4's results out of the task list
+- *(impl)* IMPL-0039 5.7 pull request open and CI green; Phase 6 waits on the merge
+- *(impl)* IMPL-0039 testing plan results
+
+### Performance
+
+- *(ui)* IMPL-0039 Phase 4 take only the design system stylesheets the app uses
+
+### Testing
+
+- *(ui)* IMPL-0039 3.8 audit the org scope and filter pickers with axe
+
+### Miscellaneous Tasks
+
+- *(claude)* Add worktree settings for Claude Code
+- *(ui)* IMPL-0039 1.2-1.3 delete ui/.npmrc and stop copying it into the image
+- *(ui)* IMPL-0039 2.1 drop UI_NPM_TOKEN from the Makefile
+- *(ui)* IMPL-0039 2.2 install in the image without a build secret
+- *(ui)* IMPL-0039 2.3 remove the NPM_TOKEN secret from the UI bake target
+- IMPL-0039 2.4 UI jobs need no registry token or packages: read
+- IMPL-0039 2.5-2.6 UI image publish needs no registry token
+- IMPL-0039 2.7-2.8 Dependabot reads the UI's packages from the default registry
+- *(release)* Chart 2.2.1 and UI 2.2.0 (IMPL-0039 5.4)
+
 ## [2.1.1] - 2026-12-31
 
 ### Features

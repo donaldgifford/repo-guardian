@@ -425,7 +425,7 @@ Results, 2026-12-31:
       index (`docz update impl`).
 - [x] 5.7 Open the pull request. In CI, confirm `UI`, `UI e2e` and
       `Docker Build UI` ran (not skipped) and passed without a token.
-- [ ] 5.8 `deferred - human required`: review and merge.
+- [x] 5.8 `deferred - human required`: review and merge.
 <!--docz:tasks:end-->
 
 <!--docz:criteria:start-->
@@ -445,23 +445,35 @@ Results, 2026-12-31:
 <!--docz:phase:start-->
 ### Phase 6: After the merge
 
-`deferred - human required`: every task in this phase waits on the
-merge of [#268](https://github.com/donaldgifford/repo-guardian/pull/268)
-(task 5.8). Phases 1 to 5 were completed on 2026-12-31, and #268's
-checks passed, `UI`, `UI e2e` and `Docker Build UI` among them, with no
-token.
+#268 merged on 2027-01-01 and `v2.2.0` was cut.
+
+- **6.1:** the `release.yml` run for the merge created jobs and
+  succeeded: the binary release, both images, the chart, and all three
+  SLSA provenance jobs, the UI image's among them. `Publish to ECR` was
+  skipped, as in earlier releases.
+- **6.2:** [#269](https://github.com/donaldgifford/repo-guardian/issues/269).
+- **6.3:** [#270](https://github.com/donaldgifford/repo-guardian/issues/270).
+- **6.4:** still open. Renovate had not run again when this was
+  written.
+- **6.5:** `deferred - human required`.
+- **6.6:** the maintainer dispatched `changelog-update.yml` for
+  `v2.2.0` and opened
+  [#272](https://github.com/donaldgifford/repo-guardian/pull/272) by
+  hand, merged 2027-01-01.
+- **6.7:** done 2027-01-01. The shared `ui/node_modules` holds 0.7.0
+  and `make lint-ui` passes in the main checkout.
 
 <!--docz:tasks:start-->
 #### Tasks
 
-- [ ] 6.1 Confirm the push-triggered `release.yml` run created jobs and
+- [x] 6.1 Confirm the push-triggered `release.yml` run created jobs and
       that `Publish UI image` and its SLSA provenance jobs passed: this
       is the first UI image built without the build secret.
-- [ ] 6.2 Open the follow-up issue on this repository: require npm
+- [x] 6.2 Open the follow-up issue on this repository: require npm
       provenance for the design-system pin, linked to
       [design-system#73](https://github.com/donaldgifford/design-system/issues/73),
       actionable from a pin of 0.7.1 or later.
-- [ ] 6.3 Open one issue listing the other parts upstream added since
+- [x] 6.3 Open one issue listing the other parts upstream added since
       0.3.2 that overlap local code (`FilterBar`, the `status` blocks
       and `StatusPageLayout`, `Changelog`, `ListCard`), to be compared
       one by one (OQ5).
@@ -471,10 +483,10 @@ token.
       not the registry and needs its own look.
 - [ ] 6.5 `deferred - human required`: delete the Dependabot secret
       `GH_PACKAGES_READ_TOKEN` and revoke the classic token behind it.
-- [ ] 6.6 `deferred - human required`: dispatch `changelog-update.yml`
+- [x] 6.6 `deferred - human required`: dispatch `changelog-update.yml`
       for the new tag and open its pull request by hand if Actions
       cannot.
-- [ ] 6.7 Run `make ui-install` in the main checkout so the shared
+- [x] 6.7 Run `make ui-install` in the main checkout so the shared
       `ui/node_modules` holds 0.7.0.
 <!--docz:tasks:end-->
 

@@ -21,7 +21,7 @@ created: 2027-01-02
 - [Findings](#findings)
   - [Observation 1: the summary](#observation-1-the-summary)
   - [Observation 2: the baseline that loads today](#observation-2-the-baseline-that-loads-today)
-  - [Observation 3: bypass rules work only when declared, and may misread under the Evaluation App](#observation-3-bypass-rules-work-only-when-declared-and-may-misread-under-the-evaluation-app)
+  - [Observation 3: bypass rules are checked only when declared, and a withheld list reads as drift](#observation-3-bypass-rules-are-checked-only-when-declared-and-a-withheld-list-reads-as-drift)
   - [Observation 4: gh-secure, check by check](#observation-4-gh-secure-check-by-check)
   - [Observation 5: backlog age needs a control type, a permission and one design decision](#observation-5-backlog-age-needs-a-control-type-a-permission-and-one-design-decision)
   - [Observation 6: other controls worth testing](#observation-6-other-controls-worth-testing)
@@ -79,10 +79,11 @@ measuring before more orgs are added.
    a catalogue definition can express.
 2. Write the baseline as a real policy root, `examples/policy/homelab`,
    and load it through `policy.Load` with `builtin.Registry()`
-   (`TestPolicyExamples_Summary`). Whatever does not load is not doable
-   today.
-3. Probe `branch_ruleset` with a throwaway test for how it judges
-   `bypass_actors` (four cases, not committed).
+   (`TestPolicyExamples_Summary`), and resolve it for one repository of
+   each kind it names (`TestHomelabPolicy_Resolution`). Whatever does not
+   load is not doable today.
+3. Probe `branch_ruleset` for how it judges `bypass_actors`; the probe is
+   kept as `TestMatches_BypassActors`.
 4. Read the GitHub endpoints behind each `gh-secure` check and the two
    backlog searches against `donaldgifford/repo-guardian` with an admin
    token, to confirm they exist and what they return.
@@ -502,14 +503,37 @@ size, `security_and_analysis` properties, three security-setting reads, a
    follow-up to PR #273.
 3. Say in the controls reference that an omitted `bypass_actors` is not
    checked. The shipped examples now say it in a comment.
-4. Write one DESIGN for the new control types, in this order:
+4. Build the live suite DESIGN-0040 describes as its own work, after
+   steps 1 and 2. It is where the checks below stop being manual.
+5. Write one DESIGN for the new control types, in this order:
    `security_and_analysis` properties on `repo_settings`; the three
    security-setting reads; Actions permissions; `backlog`; the
    applicability gate and the first language type. The backlog fingerprint
    and the gate are its two open decisions.
-5. Record the App permission each new read needs by testing with the
+6. Record the App permission each new read needs by testing with the
    Evaluation App, not an admin token, before the design fixes
    `EvaluationPermissions`.
+
+**Live verification still required.** Nothing in this investigation ran
+against GitHub as either App or on the homelab:
+
+| What | Where it is specified |
+|---|---|
+| The shipped policy writes nothing to either owner | Observation 2; `TestHomelabPolicy_Resolution` shows only what it resolves to |
+| With the opt-in, only `conf-*` and `bare-*` are written | Observation 2 |
+| Whether each App is given `bypass_actors`, empty and with a known actor, and what `matches` then reports | Observation 3 |
+| Release tags: create accepted; move to a descendant, forced retarget and delete rejected; an unrelated tag unaffected | Observation 2 |
+| A ruleset named `repo-guardian/...` coexists with a repository's own without changing it | Observation 2 |
+| The permission each gh-secure endpoint needs for an App | Observation 4 |
+| `custom_properties` on an org, once the schema defines `Owner`, `Component` and `JiraProject` | Observation 2 |
+
+**Follow-ups outside PR #273:**
+
+- `branch_ruleset`: `unknown{reason=permission}` for a declared bypass
+  list GitHub withheld, with the two pinned tests updated (Observation 3).
+- The conformance runner, the Fixture App and `COMPATIBILITY.md`
+  (DESIGN-0040).
+- The new control types in step 5.
 
 <!--docz:recommendation:end-->
 
@@ -520,7 +544,10 @@ size, `security_and_analysis` properties, three security-setting reads, a
 - [REST: repository rulesets](https://docs.github.com/en/rest/repos/rules)
 - DESIGN-0030 (policy model), DESIGN-0031 (control framework, D6),
   DESIGN-0032 (two Apps), DESIGN-0034 (CODEOWNERS ownership)
-- `examples/policy/homelab`, `docs/usage/controls-reference.md`
+- DESIGN-0040 (the live conformance suite)
+- `examples/policy/homelab`, `examples/homelab_test.go`,
+  `internal/controls/branch_ruleset/bypass_actors_test.go`,
+  `docs/usage/controls-reference.md`
 - `internal/controls/branch_ruleset/branch_ruleset.go` (`contains`,
   `differences`), `internal/controls/repo_settings/repo_settings.go`
   (`properties`), `internal/control/permissions.go`

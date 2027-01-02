@@ -17,6 +17,7 @@ with every built-in control type and pins its summary in
 | [`policy/renovate/`](policy/renovate/) | Renovate extending the org preset, the exact Renovate workflow, no Dependabot left behind. |
 | [`policy/full/`](policy/full/) | Every built-in type once: catalog-info, custom properties (`direct`), labels, repository settings (`recommend`), a default-branch ruleset, with org-level repository exclusions and a `repos` carve-out. |
 | [`policy/multi-org/`](policy/multi-org/) | A shared baseline with per-org additions and an evaluate-only org. |
+| [`policy/homelab/`](policy/homelab/) | The INV-0027 test baseline across two owners. `donaldgifford` is evaluate-only: default-branch and release-tag rulesets with an empty bypass list, release and branch-type labels, merge and security settings, `SECURITY.md` and `LICENSE` checked but never written. The `repo-guardian` test org remediates and adds every other built-in type, `direct` applies, `replace`, `exclude` and two `repos` blocks. |
 | [`policy/enterprise/`](policy/enterprise/) | An enterprise list larger than the orgs with files, evaluate by default with org opt-in, `replace` and `exclude` with reasons, a policy-root template. |
 
 ### Usage

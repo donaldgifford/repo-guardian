@@ -45,8 +45,8 @@ ships today, and what does each of the others need?
 4. Bypass rules on that ruleset.
 5. Open issues and open pull requests older than 14 and 30 days.
 6. Anything else worth putting on the homelab deployment.
-7. Rules specific to Terraform, Go, TypeScript/React and Bazel monorepo
-   repositories.
+7. Rules specific to Terraform, Go, TypeScript/React, Blood and Bazel
+   monorepo repositories.
 
 <!--docz:question:end-->
 
@@ -159,7 +159,8 @@ is the rule that says "what this ref points at does not change"; the
 first version of the example used `non_fast_forward`, which stops a forced
 retarget but leaves moving a tag forward to a descendant commit allowed.
 This repository's own `release tags` ruleset uses `deletion` and
-`non_fast_forward` and has that gap.
+`non_fast_forward`, so by the rules' definitions it would accept such a
+move; that has not been tried.
 
 Loading proves the declaration is well formed, nothing more. The live
 checks (DESIGN-0040, scenario `release-tag-immutability`), against a
@@ -432,8 +433,8 @@ applies_when {
 }
 ```
 
-with every rule `not_applicable` when no marker is present, and the
-markers added to `Reads()` so a push that adds `go.mod` re-evaluates. The
+(or `["workspace.blood"]`, `["MODULE.bazel"]`), with every rule
+`not_applicable` when no marker is present, and the markers added to `Reads()` so a push that adds `go.mod` re-evaluates. The
 alternative, selecting in the policy by custom property or topic, means
 storing those at discovery and makes `Resolve` depend on repository
 content. v1 had `when` gates and IMPL-0029 removed them with the engine,
@@ -449,6 +450,7 @@ ecosystem:
 | Go | `go.mod` | `.golangci.yml` exists; the `go` directive is at least a floor; a `govulncheck` job exists; Renovate or Dependabot covers `gomod` |
 | Terraform | `*.tf`, `.terraform.lock.hcl` | the lock file is committed; `required_version` and every provider are pinned; `.tflint.hcl` exists; no `*.tfstate` or `*.tfvars` in the tree; a plan or scan workflow exists |
 | TypeScript / React | `package.json` | exactly one lock file; `packageManager` or `engines` is set; `tsconfig.json` has `strict: true`; no registry token in `.npmrc` |
+| Blood workspace | `workspace.blood` | `toolchain` is pinned to an exact version; every `members` entry resolves to a directory, and a glob to at least one; the toolchain `mise.toml` installs is the one `workspace.blood` pins; a workflow builds and tests the workspace; dependencies are pinned and a Renovate config covers them; where the workspace is also a Bazel module, the Bazel rules below apply too |
 | Bazel monorepo | `MODULE.bazel` | `.bazelversion` is pinned; `MODULE.bazel.lock` is committed; `CODEOWNERS` covers every top-level package (DESIGN-0034's ownership control); Renovate's `bazel-module` manager is on |
 
 "No `*.tfstate` in the tree" is an `absent` rule over a tree prefix, which
@@ -457,8 +459,19 @@ no type has. On org-owned private repositories a push ruleset with
 accepts `target = "push"` was not tested, because the homelab account is
 a user account.
 
-One of the asks read "blood", which matches no ecosystem here; it is left
-out until it is named.
+The table lists candidate checks. None of them ships: no control type
+reads `go.mod`, a `.tf` file, `package.json`, `workspace.blood` or
+`MODULE.bazel` today.
+
+**Blood.** The marker for a workspace is `workspace.blood` at the root,
+read on 2027-01-02 in `donaldgifford/blood-vmm`, `blood-build` and
+`blood-labs`. Each is one `Workspace` block with a `members` list (paths,
+or globs such as `pkg/*`) and a pinned `toolchain` (`0.0.29` and `0.0.30`
+across the three). All three also carry `mise.toml`, `justfile`,
+`renovate.json5` and `catalog-info.yaml`. A standalone Blood package
+outside a workspace has no confirmed marker (`blood-build` keeps some
+under `spikes/`, deliberately not members); that needs its own look
+before a rule can select one.
 
 <!--docz:findings:end-->
 

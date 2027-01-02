@@ -152,18 +152,54 @@ Two things about the ruleset declaration that decide how it is written:
   per repository and a definition takes literals only. They stay in the
   repository's own ruleset.
 
-The example's enterprise mode is `evaluate`, so a first deploy writes
-nothing. Once the mode is `remediate`, labels are applied directly, the
-settings and ruleset controls (`apply = "recommend"`) only record a
-recommendation, and CODEOWNERS and Renovate open pull requests.
+**Nothing is written as shipped, for either owner.** The enterprise mode
+is `evaluate` and no org or `repos` block overrides it.
+`policy.requestedMode` takes a matching `repos` block's mode first, then
+the org's, then the enterprise's, so an org-level `mode = "remediate"`
+would switch on writes for every repository in that org whatever the
+enterprise says. The first version of this example did exactly that for
+the test org (PR #273 review, 273A); the org file now sets no mode.
 
-The same root also manages the `repo-guardian` test org
-(`orgs/repo-guardian.hcl`, `catalogue/test_org.hcl`) in `remediate` mode,
-with the types, rule kinds and policy blocks the baseline does not use:
-`catalog_info`, `custom_properties`, `file` `exact`, `labels` `absent`,
-`direct` applies of a ruleset and of settings, `replace`, `exclude`,
-`exclude_repos` and two `repos` blocks. DESIGN-0040 is the suite that
-would run against it.
+The same root manages the `repo-guardian` test org
+(`orgs/repo-guardian.hcl`, `catalogue/test_org.hcl`) with the types, rule
+kinds and policy blocks the baseline does not use: `catalog_info`,
+`custom_properties`, `file` `exact`, `labels` `absent`, `direct` applies
+of a ruleset and of settings, `replace`, `exclude`, `exclude_repos` and a
+`repos` block that excludes two controls on `bare-*`.
+
+Remediation is a second, explicit step: uncommenting the block between
+`# opt-in:begin` and `# opt-in:end` in the org file adds
+
+```hcl
+repos "fixtures" {
+  match = ["conf-*", "bare-*"]
+  mode  = "remediate"
+}
+```
+
+After it, on those repositories only: labels are created and the retired
+ones deleted, `protect_main@2` and `merge_settings@2` are applied
+directly, the `@1` settings and tag-ruleset controls record
+recommendations, and the file controls open pull requests under a cap of
+two. Every other repository in the org stays evaluate-only.
+
+`TestHomelabPolicy_Resolution` resolves the root with the Remediation App
+able to reach every repository, as shipped and with the opt-in
+uncommented from the shipped file:
+
+| Repository | As shipped | Opt-in enabled |
+|---|---|---|
+| `donaldgifford/*` (a `conf-` name included) | evaluate, 9 baseline controls | evaluate |
+| `repo-guardian/conf-*` | evaluate, 12 active, `license@1` excluded, two replaced | **remediate** |
+| `repo-guardian/bare-*` | evaluate, 10 active, `renovate@1` and `renovate_workflow@1` also excluded | **remediate**, same exclusions |
+| `repo-guardian/eval-*` | evaluate | evaluate |
+| `repo-guardian/test` (unrelated) | evaluate | evaluate |
+| `repo-guardian/.github`, `scratch-*` | excluded, no assignments | excluded |
+
+The test fails when the org is given `mode = "remediate"` and when the
+opt-in's `match` is widened to `*`; both were tried. It shows what the
+policy resolves to. That the deployment then writes nothing is still to
+be observed on the homelab.
 
 ### Observation 3: bypass rules work only when declared, and may misread under the Evaluation App
 
@@ -365,8 +401,10 @@ size, `security_and_analysis` properties, three security-setting reads, a
 <!--docz:recommendation:start-->
 ## Recommendation
 
-1. Deploy `examples/policy/homelab` to the homelab in `evaluate` mode and
-   read the results for `donaldgifford/repo-guardian` first.
+1. Deploy `examples/policy/homelab` to the homelab as shipped, which is
+   evaluate-only for both owners, and read the results for
+   `donaldgifford/repo-guardian` first. Enable the opt-in only after the
+   fixture repositories exist and their evaluate-mode results read right.
 2. On that deployment, check `protect_main`'s `matches` evidence once a
    ruleset named `repo-guardian/protect-main` exists. `differs =
    [bypass_actors]` on a ruleset with no bypass actors confirms

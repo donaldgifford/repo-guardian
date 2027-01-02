@@ -1,5 +1,5 @@
 {
-  "version": "controls:3c3765d94644cdebd357a4e6e778c1f6450292e1c715ed2e0e51588a1f9dd11c",
+  "version": "controls:80a8950e31473bca4b34ad6d091b2e5fd70537accb6e073caea2b10b87e98254",
   "enterprise": {
     "orgs": [
       "donaldgifford",
@@ -21,7 +21,6 @@
   "orgs": [
     {
       "org": "repo-guardian",
-      "mode": "remediate",
       "added": [
         {
           "control": "catalog_info@1"
@@ -56,12 +55,12 @@
         {
           "control": "renovate@1",
           "reason": "fixtures with nothing to update",
-          "block": "no-renovate"
+          "block": "bare"
         },
         {
           "control": "renovate_workflow@1",
           "reason": "fixtures with nothing to update",
-          "block": "no-renovate"
+          "block": "bare"
         }
       ],
       "excluded_repos": [
@@ -75,14 +74,7 @@
       ],
       "repos": [
         {
-          "label": "evaluate-only",
-          "match": [
-            "eval-*"
-          ],
-          "mode": "evaluate"
-        },
-        {
-          "label": "no-renovate",
+          "label": "bare",
           "match": [
             "bare-*"
           ]

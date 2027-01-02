@@ -201,49 +201,96 @@ opt-in's `match` is widened to `*`; both were tried. It shows what the
 policy resolves to. That the deployment then writes nothing is still to
 be observed on the homelab.
 
-### Observation 3: bypass rules work only when declared, and may misread under the Evaluation App
+### Observation 3: bypass rules are checked only when declared, and a withheld list reads as drift
 
-The probe ran `matches` against four states of the observed ruleset:
+`TestMatches_BypassActors` (`internal/controls/branch_ruleset`) keeps the
+probe as a repeatable test. It pins what `matches` returns today, beside
+the outcome proposed here:
 
-| Declared | Observed `bypass_actors` | `matches` |
-|---|---|---|
-| `bypass_actors = []` | `[]` | pass |
-| `bypass_actors = []` | one admin `RepositoryRole`, `always` | fail, `differs=[bypass_actors]` |
-| `bypass_actors = []` | field not returned | fail, `differs=[bypass_actors]` |
-| not declared | one admin `RepositoryRole`, `always` | **pass** |
+| Declared `bypass_actors` | Observed | Today | Proposed |
+|---|---|---|---|
+| `[]` | `[]` | pass | pass |
+| `[]` | one admin `RepositoryRole`, `always` | fail, `differs=[bypass_actors]` | fail |
+| a list | the same list | pass | pass |
+| not declared | one admin actor | pass, unchecked | pass, unchecked |
+| not declared | field not returned | pass, unchecked | pass, unchecked |
+| `[]` | field not returned | **fail**, `differs=[bypass_actors]` | **unknown{reason=permission}** |
+| a list | field not returned | **fail**, `differs=[bypass_actors]` | **unknown{reason=permission}** |
+| `[]` | field not returned, and the rules drifted | fail, `differs=[bypass_actors, rules]` | fail, `differs=[rules]` |
 
-So:
+**What the code does today.** `differences` skips a raw field the API did
+not return, then compares the missing value with the declared list, and a
+missing value never matches a list. So a list GitHub withholds is
+indistinguishable from a list that differs.
 
-- A definition that omits `bypass_actors` does not look at them. Someone
-  who adds themselves as a bypass actor stays compliant. The shipped
-  `protect_main` examples (`full`, `enterprise`) omit it. The homelab
-  example declares `bypass_actors = []`.
-- GitHub's documentation for "Get a repository ruleset" says
-  `bypass_actors` "is only returned if the user making the API request
-  has write access to the ruleset". The Evaluation App holds
-  Administration **read**. If GitHub leaves the field out for it, row 3
-  applies: every repository fails `matches` under the evaluator while the
-  Remediation App (Administration write) reads the same ruleset as
-  matching. **Not verified**: the endpoint reads here used an admin token,
-  which got `"bypass_actors": []`. This is the first thing to look at on
-  the homelab.
-- If the field is withheld, the fix is in `branch_ruleset`: a declared
-  `bypass_actors` with the field absent is `unknown{reason=permission}`
-  for `matches`, not a fail, and the doc says which permission sees it.
-- The control reads only the ruleset it names. A bypass on another
-  ruleset, on an inherited org ruleset or on legacy branch protection is
-  not seen. An "effective protection of the default branch" rule would
-  need `GET /repos/{owner}/{repo}/rules/branches/{branch}`.
+**Why that may matter.** GitHub's documentation for
+[Get a repository ruleset](https://docs.github.com/en/rest/repos/rules#get-a-repository-ruleset)
+says `bypass_actors` "is only returned if the user making the API request
+has write access to the ruleset". The Evaluation App holds Administration
+read and stays read-only. If GitHub withholds the field from it, every
+repository whose definition declares a bypass list fails `matches` under
+the evaluator for as long as the definition stands.
 
-Which bypass actors to allow, when a list is wanted rather than none:
+**What is not known.** Neither App's response has been read. The endpoint
+reads in this investigation used an admin token, which got
+`"bypass_actors": []`. The two rows in bold are a prediction from the
+documentation, not an observation.
+
+**Proposed outcomes**, for a follow-up change to `branch_ruleset` (not in
+PR #273):
+
+- A declared list with the field absent is `unknown{reason=permission}`
+  for `matches`, with evidence saying the bypass list was not returned.
+  It is never a fail on its own.
+- Drift GitHub does show (enforcement, target, conditions, rules) stays a
+  fail and stays remediable; the hidden list is left out of `differs`.
+- `Remediate` never proposes a write whose only cause is a hidden list.
+  `TestRemediate_WithheldBypassActorsProposeAWrite` pins that today it
+  does, when handed such an evaluation. In a deployment the remediation
+  run evaluates again through the Remediation App before writing, so this
+  is reachable only if that App's read is withheld as well, which is one
+  more thing the live check settles.
+- An omitted list stays unchecked, and the examples say so. The shipped
+  `protect_main` definitions (`full`, `enterprise`, `multi-org`) omit it
+  and now carry a comment; the homelab example declares
+  `bypass_actors = []`.
+
+**The live check** (DESIGN-0040, scenario `ruleset-bypass-visibility`),
+on one fixture repository with one repository ruleset:
+
+1. The fixture actor creates the ruleset with `bypass_actors: []`.
+2. Read `GET /repos/{owner}/{repo}/rulesets/{id}` with the Evaluation
+   App's installation token, then with the Remediation App's. For each,
+   record whether the key `bypass_actors` is present and its value.
+3. Evaluate the repository and record `matches` and its evidence.
+4. The fixture actor adds one known actor (the admin `RepositoryRole`,
+   `always`). Repeat 2 and 3.
+5. Record whether the Remediation App's fresh evaluation in a
+   remediation run agrees with the evaluator's, and that no ruleset write
+   follows when the only difference is the list.
+
+The result is four field-presence cells (two Apps, two states) and the
+evidence for each, and it decides whether the proposed outcome is needed
+or the bold rows never occur.
+
+The control also reads only the ruleset it names. A bypass on another
+ruleset, on an inherited org ruleset or on legacy branch protection is
+not seen. An "effective protection of the default branch" rule would need
+`GET /repos/{owner}/{repo}/rules/branches/{branch}`.
+
+**Which bypass actors to allow**, when a list is wanted rather than none:
 
 - None on release-tag rulesets.
-- On the default branch, at most the release automation's App as
-  `Integration` with `bypass_mode = "pull_request"`, and only where a
-  workflow has to push (a changelog or version bump). This repository
-  needs none: `bump-version` pushes a tag, not a commit.
 - Never `OrganizationAdmin` or the admin `RepositoryRole` with `always`.
   Emergency access is a temporary, recorded change to the ruleset.
+- `bypass_mode = "pull_request"` lets an actor merge a pull request that
+  does not meet the rules. It does not let the actor push to the branch.
+  It suits release automation that opens a pull request (a changelog or
+  version bump) and merges it itself.
+- Automation that pushes commits straight to the protected branch needs
+  `always` or `exempt`, which is the bypass this rule exists to prevent.
+  Change the automation to open a pull request instead. This repository
+  needs neither: `bump-version` pushes a tag, not a commit.
 - The Remediation App needs no bypass: it only opens pull requests.
 
 ### Observation 4: gh-secure, check by check
@@ -405,13 +452,13 @@ size, `security_and_analysis` properties, three security-setting reads, a
    evaluate-only for both owners, and read the results for
    `donaldgifford/repo-guardian` first. Enable the opt-in only after the
    fixture repositories exist and their evaluate-mode results read right.
-2. On that deployment, check `protect_main`'s `matches` evidence once a
-   ruleset named `repo-guardian/protect-main` exists. `differs =
-   [bypass_actors]` on a ruleset with no bypass actors confirms
-   Observation 3, and `branch_ruleset` then needs the `unknown` outcome
-   before any org relies on it.
-3. Add `bypass_actors = []` to the shipped `protect_main` examples, or
-   say in the controls reference that an omitted list is not checked.
+2. Run Observation 3's live check: the same ruleset read by both Apps,
+   empty and then with a known actor. If the Evaluation App is not given
+   the list, change `branch_ruleset` as proposed there before any org
+   declares a bypass list; that change and its regression tests are a
+   follow-up to PR #273.
+3. Say in the controls reference that an omitted `bypass_actors` is not
+   checked. The shipped examples now say it in a comment.
 4. Write one DESIGN for the new control types, in this order:
    `security_and_analysis` properties on `repo_settings`; the three
    security-setting reads; Actions permissions; `backlog`; the

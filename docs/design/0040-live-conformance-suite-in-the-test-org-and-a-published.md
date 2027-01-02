@@ -53,17 +53,19 @@ real org sees it.
 - Every control type, rule kind and apply mode has at least one scenario
   that ran against github.com, with the repo-guardian version and date
   recorded.
-- The scenarios are data: a fixture state, a policy, the expected rule
-  statuses and the expected writes. Adding a control means adding
-  scenarios, not runner code.
+- The scenarios are data: a fixture state, steps, the expected rule
+  statuses, the expected writes and the writes that must not happen.
+  Adding a control means adding scenarios, not runner code.
+- A scenario gives the same result twice in a row. Each one starts from a
+  declared state in GitHub and a known history in repo-guardian.
 - A generated `COMPATIBILITY.md` says, per release, which scenarios
   passed, failed or were not run.
 - Each scenario records the GitHub mutations repo-guardian made, the
   workflow runs attributable to them and those runs' job time, as three
   separate measures. Counts are reported and calibrated first; a measured
   budget is enforced only on scenarios shown to be stable.
-- Fixture repositories are created and reset from the spec, so a run
-  starts from a known state.
+- Fixture repositories are created and reset from the spec by an
+  identity that can touch nothing else.
 
 <!--docz:goals:end-->
 
@@ -123,37 +125,158 @@ of it has been measured:
 
 ### Scenarios
 
-One scenario is one fixture repository and one expectation:
+A scenario is a fixture repository, its initial state, steps, and what is
+expected after each step, **including what must not happen**.
 
 ```yaml
 id: codeowners-missing-pr
+kind: isolated
 covers: { type: codeowners, rule_kind: exists, remediation: pull_request }
 fixture:
   repository: conf-codeowners-missing
-  files: { README.md: "fixture\n" }      # no CODEOWNERS
+  base: compliant            # every assigned control passes
+  deviate:
+    delete: [.github/CODEOWNERS]
 expect:
-  evaluation: { codeowners@1: { exists: fail } }
+  evaluation:
+    codeowners@1: { exists: fail }
+    others: pass             # every other assigned control
   remediation:
-    pull_request: { head: repo-guardian/codeowners, files: [.github/CODEOWNERS] }
-  after_merge:
-    evaluation: { codeowners@1: { exists: pass } }
-    pull_request: closed
-  ci:
-    mode: report                 # report | enforce, see CI observation
-    predicted: { create: 1, push: 2, "pull_request/opened": 1 }
+    pull_requests:
+      - { head: repo-guardian/codeowners, files: [.github/CODEOWNERS] }
+    no_other_writes: true    # no second PR, no label, setting, ruleset or property write
+steps:
+  - merge: repo-guardian/codeowners
+    expect:
+      evaluation: { codeowners@1: { exists: pass } }
+      pull_requests: []      # merged, none open
+ci:
+  mode: report
+  predicted: { create: 1, push: 2, "pull_request/opened": 1 }
 ```
 
-`covers` is the matrix row. A scenario may have steps (merge the PR, push
-to main, close the PR by hand, add a bypass actor) so the lifecycle and
-each hold are scenarios too.
+`covers` is the matrix row.
 
-### Fixture repositories
+**Why `base: compliant`.** The first draft's fixture held only a README.
+Under the test org's policy that repository also fails `renovate@1`,
+`renovate_workflow@1` and `catalog_info@1`, all remediated by pull
+request, under a cap of two. Which two open first is not the scenario's
+to decide, so the CODEOWNERS pull request might never open, and whatever
+did open would be counted as its CI. Every isolated scenario therefore
+starts from the compliant base and removes exactly one thing.
 
-Named `conf-<scenario>` in the test org, created and reset from the spec
-by a fixture actor with admin on that org only. Reset restores files,
-settings, rulesets, labels, custom properties and closes leftover pull
-requests. The policy's `scratch-*`, `eval-*` and `bare-*` patterns are
-exercised by repositories with those names.
+The compliant base is one declared state, shared by every fixture: the
+files each file control wants, the labels, the settings, both rulesets
+and the property values the policy requires. It is itself the first
+scenario, `baseline-compliant`: every control passes and repo-guardian
+makes **no** write. If that scenario fails, no other result is trusted.
+
+**Unexpected writes.** `no_other_writes` is checked from GitHub's side,
+not repo-guardian's: after settling, the fixture has no pull request, no
+branch, no commit, no comment and no changed label, setting, ruleset or
+property beyond those the scenario lists. A scenario fails on any write
+it did not expect, whether or not its own expectation was met.
+
+**Kinds.**
+
+| Kind | Fixture | History between runs | For |
+|---|---|---|---|
+| `isolated` | reused, reset to the compliant base plus one deviation | previous runs' closed pull requests, all ended by repo-guardian or by merge | one row of the matrix: a control type, rule kind and remediation path |
+| `multi-control` | reused, several deviations at once | as isolated | the cap: three failing pull-request controls under `max_open_prs = 2` must open two and hold the third `pr_cap`; and ordering across controls |
+| `lifecycle` | reused on purpose | **kept**: the scenario is about it | a pull request closed by a person and its cooldown, `stale_branch`, `conflict`, `foreign_branch`, update-branch, close when compliant, withdrawal |
+| `fresh-discovery` | deleted and created each run | none, a new repository id | discovery, the first evaluation, the first remediation with no prior row, parking on archive and removal |
+
+Two scenarios come straight from INV-0027 and need the fixture actor to
+install a ruleset first, because the controls that declare them only
+recommend: `ruleset-bypass-visibility` (Observation 3) and
+`release-tag-immutability` (Observation 2). Their steps are in the
+investigation.
+
+### Fixture repositories and reset
+
+Fixtures live in the test org and are named for the policy's patterns:
+`conf-<scenario>` and `bare-<scenario>` are the ones the opt-in lets
+repo-guardian write to; `eval-<scenario>` fixtures prove a repository
+outside the opt-in is never written; `scratch-<scenario>` fixtures prove
+an excluded repository gets no assignment at all.
+
+**Initial GitHub state** is everything a control can read, declared in
+the spec and restored by the reset: the default branch's tree and head,
+other branches, tags, open pull requests (none), labels, repository
+settings, repository rulesets, property values and Dependabot alerts. The
+canary workflow is part of the tree.
+
+**Retained product history.** Resetting GitHub does not reset
+repo-guardian. Its database keeps, per repository id, the evaluation
+generation, past remediation rows and their journals. Three leftovers
+change what the next run does:
+
+- a pull request the reset closed is `closed_by_user`, and repo-guardian
+  will not open another until `reopen_after` passes (24h in the test
+  org's policy) or the evaluation generation moves;
+- a `repo-guardian/<slug>` branch left behind by such a row reads as
+  `stale_branch` and holds;
+- a branch left behind with no row reads as `foreign_branch`.
+
+So a reset never closes repo-guardian's pull request by hand, except in
+the lifecycle scenarios that are about exactly that.
+
+**Reset ordering**, for a reused fixture:
+
+1. *Let the product finish.* If the previous run left a remediation pull
+   request open, make the default branch compliant and wait for
+   repo-guardian to close it itself (`closed_compliant`, which has no
+   cooldown). Only if that times out does the reset close it, and the
+   scenario is then marked as starting from dirty history.
+2. Delete leftover `repo-guardian/*` branches, once their rows are
+   closed. repo-guardian never deletes a branch, so this is always the
+   fixture actor's job.
+3. Remove rulesets, restore refs, settings, labels and properties, and
+   re-create declared rulesets, in the order § Identities and permissions
+   gives.
+4. Apply the scenario's deviation as the last push.
+
+A `fresh-discovery` fixture is deleted and created instead, then waits to
+be discovered.
+
+**Webhook settling.** Every reset push is a delivery the evaluator may
+act on, so the repository can be evaluated several times, mid-reset,
+before the scenario begins. The runner does not race it: after the last
+reset write it waits for the evidence below rather than for a fixed time.
+
+**Evidence of a fresh evaluation.** A result counts only when the
+repository's newest evaluation record has `evaluated_sha` equal to the
+fixture's current default-branch head and `evaluated_at` later than the
+last reset write. The runner asks for an evaluation
+(`POST /repositories/{id}/evaluate`) once; that endpoint drops a repeat
+within a minute on the same replica, so the runner waits on the record
+and does not retry the request. API-only controls carry no commit, so
+for them the `evaluated_at` condition is the whole test.
+
+**Remediation completion.** After a fresh failing evaluation, the step is
+complete when the remediation for each expected control has reached the
+expected state and its acknowledged head equals its observed head, and CI
+observation has settled. Where the expectation is that nothing is
+written, completion is the same quiet period with no mutation by the
+bot.
+
+**Timeouts.** Each wait has a bound, per scenario: evaluation (default 5
+minutes), remediation (15 minutes, above the hourly sweep only for the
+scenarios that depend on it, which say so), CI settling (10 minutes). A
+wait that expires is recorded as `timeout` with the last state seen. It
+is a failure of the scenario, and distinct from an assertion that was
+evaluated and did not hold.
+
+**Cleanup.** A scenario ends by returning the fixture to the compliant
+base, through step 1 above, so the next run's reset starts from history
+repo-guardian itself closed. A run that is interrupted leaves fixtures
+dirty; the next reset handles that, and records it.
+
+**Repeatability.** The suite is not trusted until it has run twice in a
+row, unattended, with every scenario giving the same outcome and the same
+attributed CI counts both times. That demonstration is the exit criterion
+of the first implementation phase, and it is repeated whenever a scenario
+kind is added.
 
 ### Identities and permissions
 

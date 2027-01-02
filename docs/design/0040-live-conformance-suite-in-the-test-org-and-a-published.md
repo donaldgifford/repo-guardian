@@ -20,8 +20,9 @@ created: 2027-01-02
 - [Background](#background)
 - [Detailed Design](#detailed-design)
   - [Scenarios](#scenarios)
-  - [Fixture repositories](#fixture-repositories)
-  - [The CI canary](#the-ci-canary)
+  - [Fixture repositories and reset](#fixture-repositories-and-reset)
+  - [Identities and permissions](#identities-and-permissions)
+  - [CI observation](#ci-observation)
   - [The runner](#the-runner)
   - [The matrix](#the-matrix)
 - [API / Interface Changes](#api--interface-changes)
@@ -36,12 +37,17 @@ created: 2027-01-02
 <!--docz:overview:start-->
 ## Overview
 
-A suite that runs repo-guardian against real repositories in the
-`repo-guardian` test org, checks each control against a declared expected
-outcome, and publishes the result as a compatibility matrix per release.
-The same runs count the CI workflow runs repo-guardian's own writes start,
-so a release that makes repositories burn CI minutes is caught before a
-real org sees it.
+A suite that runs repo-guardian on the homelab dev installation against
+fixture repositories in the `repo-guardian` test org, checks each control
+against a declared expected outcome, and publishes the results as a
+compatibility matrix per release. The same runs record the GitHub writes
+repo-guardian makes and the CI workflow runs those writes start, so a
+release that makes repositories burn CI is seen before a real org runs
+it. The suite is advisory at first.
+
+This document is a draft. The eight questions it opened with were decided
+in the PR #273 review and are recorded under Open Questions; the sections
+below are written to those decisions. Nothing here is built.
 
 <!--docz:overview:end-->
 
@@ -58,8 +64,9 @@ real org sees it.
   Adding a control means adding scenarios, not runner code.
 - A scenario gives the same result twice in a row. Each one starts from a
   declared state in GitHub and a known history in repo-guardian.
-- A generated `COMPATIBILITY.md` says, per release, which scenarios
-  passed, failed or were not run.
+- A generated `COMPATIBILITY.md` and the same table in the published docs
+  say, per release, which rows passed, failed, were inconclusive or were
+  not run. A release the suite never ran against stays visible as such.
 - Each scenario records the GitHub mutations repo-guardian made, the
   workflow runs attributable to them and those runs' job time, as three
   separate measures. Counts are reported and calibrated first; a measured
@@ -82,6 +89,11 @@ real org sees it.
   rulesets. The test org's plan has no org rulesets (INV-0022), so the
   inherited-ruleset path stays out until an org that has them exists.
 - Load or scale testing.
+- Gating releases, for now. The suite depends on the homelab and on
+  GitHub being reachable.
+- Building it in PR #273, or changing `branch_ruleset`. The runner and
+  the evaluator change from INV-0027 Observation 3 are separate
+  follow-ups.
 
 <!--docz:non-goals:end-->
 
@@ -91,10 +103,12 @@ real org sees it.
 - The `repo-guardian` org exists (free plan, one public repository,
   `test`). The INV-0022 spikes ran there by hand in October 2026; IMPL-0028
   recorded a tool to provision and reset it as a follow-up.
-- `examples/policy/homelab` (INV-0027) manages that org in `remediate`
-  mode and assigns every built-in control type, `direct` and pull-request
-  remediation, `replace`, `exclude` and two `repos` blocks. It is the
-  policy the first scenarios run under.
+- `examples/policy/homelab` (INV-0027) manages that org and assigns every
+  built-in control type, `direct` and pull-request remediation,
+  `replace`, `exclude` and a `repos` block. It is evaluate-only as
+  shipped; a commented opt-in turns remediation on for `conf-*` and
+  `bare-*` repositories only. It is the policy the scenarios run under,
+  with the opt-in enabled.
 - No homelab live check for the controls line is recorded as done
   (IMPL-0029 9.7 and 9.8, IMPL-0030 Phase 9).
 
@@ -464,38 +478,88 @@ fixture a workflow of known length.
 
 ### The runner
 
-1. Reset the scenario's fixture.
-2. Ask the deployment under test to evaluate the repository
-   (`POST /repositories/{id}/evaluate`) and wait for the result through
-   the read API.
-3. Compare rule statuses, then the GitHub state (pull request, files,
-   ruleset, settings, labels, properties) with `expect`.
-4. Run the scenario's steps, repeating 2 and 3.
+Its own Go module under `tools/`, like `rgctl`: it must not require or
+replace the product module, and it reaches repo-guardian only through the
+HTTP API. It never touches Temporal or Postgres, and it is not run from a
+workstation against the cluster; it runs as a Job beside the dev
+installation or from CI against the dev installation's API.
+
+For each scenario:
+
+1. Check the fixture against the allowlist, then reset it
+   (§ Fixture repositories and reset).
+2. Wait for a fresh evaluation and compare rule statuses with `expect`.
+3. Wait for remediation to complete, then compare GitHub's state (pull
+   requests, files, rulesets, settings, labels, properties) with
+   `expect`, and check there is no write the scenario did not list.
+4. Run the scenario's steps, repeating 2 and 3 after each.
 5. Wait for CI observation to settle, then record mutations, attributed
    canary runs and job time. Compare with the scenario's `budget` only
    when its `ci.mode` is `enforce`.
-6. Write one result record: scenario id, `covers`, outcome, repo-guardian
-   version (from `/status`), the chart version, the date, and the three
-   CI measures, or `inconclusive`.
+6. Return the fixture to the compliant base.
+7. Write one result record: scenario id, kind, `covers`, outcome
+   (`passed`, `failed`, `timeout`, `inconclusive`), whether it started
+   from dirty history, repo-guardian's version (from `/status`), the
+   chart version, the policy version, the date, and the three CI
+   measures.
 
-The runner talks only to repo-guardian's API and to GitHub. It does not
-import the product's packages and does not reach Temporal or Postgres.
+A suite run is one repo-guardian version. Running it against an rc and
+again against the GA built from it gives two columns.
 
 ### The matrix
 
 Result records are committed under `conformance/results/<version>.json`.
-`COMPATIBILITY.md` is generated from them: one row per `covers` value, one
-column per release, each cell passed, failed or not run, with the CI
-counts in a second table. It is drift-gated like the controls reference.
-A control type with no scenario shows as an empty row, which is the point.
+One generator reads them and writes two outputs from the same data:
+`COMPATIBILITY.md` at the root of this repository, and a page in the
+published docs. `make lint` regenerates both and fails on a difference,
+as it does for the controls reference, so neither can be edited by hand
+or fall behind the other.
+
+**Rows** are of two sorts:
+
+- control type × rule kind × remediation path (`pull_request`, `direct`,
+  `recommend`, `workflow`, or none for a rule that is only reported);
+- lifecycle behaviour: each hold, update-branch, close when compliant,
+  a pull request closed by a person, withdrawal, discovery, parking.
+
+The row list is generated from `builtin.Registry()` for the first sort
+and declared for the second, so a new control type or rule kind appears
+as a row with no scenario the moment it is registered.
+
+**Columns** are releases, newest first, rc and GA.
+
+**Cells, when several scenarios cover one row.** The cell is the worst
+outcome among them, in the order `failed`, `timeout`, `inconclusive`,
+`passed`, and it carries the counts, for example `failed (1 of 3)`. A row
+is `passed` only when every scenario covering it passed. Two states are
+never folded into another:
+
+- `no scenario`: nothing covers the row. Shown as such in every column.
+- `not run`: scenarios exist but the suite did not run against that
+  release, or a scenario was skipped. A release with no run at all has a
+  column of `not run`, not a missing column.
+
+A second table gives, per scenario and release, the mutations, the
+attributed runs by event, the predicted counts and the budget where one
+is enforced.
 
 <!--docz:detailed-design:end-->
 
 <!--docz:api-changes:start-->
 ## API / Interface Changes
 
-None to the product. New: the scenario spec, the runner's command line,
-`conformance/results/` and `COMPATIBILITY.md`.
+None to the product's API, chart or policy format. New, all outside the
+product module:
+
+- the scenario spec and the compliant-base declaration;
+- the runner under `tools/` and its command line;
+- `conformance/results/`, `COMPATIBILITY.md` and the docs page generated
+  from it, with a make target and a `make lint` drift check;
+- a third GitHub App, registered by hand, installed on the test org only.
+
+If the runner turns out to need something the read API does not expose
+(a remediation's journal, to count mutations from the product's side),
+that is an API change proposed on its own.
 
 <!--docz:api-changes:end-->
 
@@ -509,113 +573,130 @@ No schema change. The result record is a JSON file per version.
 <!--docz:testing:start-->
 ## Testing Strategy
 
-- The runner's comparison and matrix generation are unit-tested against
-  recorded results.
+- The runner's comparison, attribution, cell aggregation and matrix
+  generation are unit-tested against recorded results and recorded
+  workflow-run listings, with no network.
+- The allowlist has a test showing a write to `test`, `.github`, another
+  org and an unlisted `conf-*` name is refused.
 - Each assertion is shown to fail once: a scenario whose expectation is
-  deliberately wrong must turn its cell red.
-- The canary count is checked against a scenario with a known number of
-  writes before any budget is trusted.
+  deliberately wrong must turn its cell red, and a planted extra write
+  must fail `no_other_writes`.
+- Attribution is checked against a scenario with a known number of writes
+  before any count is reported, and a fixture-actor push must show as
+  someone else's run, not the bot's.
+- Repeatability: two consecutive unattended runs with identical outcomes
+  and counts, before the matrix is published.
 
 <!--docz:testing:end-->
 
 <!--docz:rollout:start-->
 ## Migration / Rollout Plan
 
-1. Install the homelab's two Apps on the test org and deploy
-   `examples/policy/homelab`. Manual, before anything is built.
-2. Fixture actor and reset for three scenarios (one pull-request control,
-   one direct API control, one evaluate-only), run by hand.
-3. The canary and the CI counts for those three.
-4. The remaining scenarios, then the matrix and its drift gate.
-5. Decide whether a release waits for it (OQ8).
+Each step is done and read before the next starts. Steps 1 to 3 are by
+hand and need no code.
+
+1. **Evaluate-only.** Install the homelab's two Apps on the test org and
+   deploy `examples/policy/homelab` as shipped. Confirm from GitHub's
+   side that nothing was written to any repository of either owner.
+2. **The two INV-0027 checks.** Run Observation 3's read of one ruleset
+   with both Apps, and Observation 2's release-tag steps. Record the
+   results in INV-0027. If the Evaluation App is not given
+   `bypass_actors`, the `branch_ruleset` change lands before any scenario
+   asserts on a bypass list.
+3. **Register the Fixture App** and verify each row of the permission
+   table against its endpoint, lowering any permission that proves
+   unnecessary.
+4. **First phase of the runner:** the allowlist, reset, the compliant
+   base, `baseline-compliant`, and three isolated scenarios (one
+   pull-request control, one direct API control, one on an `eval-*`
+   fixture that must not be written). Enable the policy's opt-in. Exit:
+   two consecutive identical runs.
+5. **CI observation** for those scenarios, in report mode.
+6. **The remaining scenarios**, kind by kind, repeating the
+   two-run check for each new kind; then the matrix and its drift check.
+7. **Budgets** for scenarios that have been stable, per § CI observation.
+8. **A required smoke subset**, proposed once the record shows the suite
+   is repeatable and the dev installation available enough to depend on:
+   `baseline-compliant` and a handful of isolated scenarios, required on
+   an rc before its GA. Until that proposal is accepted the suite blocks
+   nothing.
 
 <!--docz:rollout:end-->
 
 <!--docz:open-questions:start-->
 ## Open Questions
 
+All eight were decided on 2027-01-02 in the PR #273 review. Where the
+decision differs from this draft's first recommendation, that is said.
+The document stays Draft until the first rollout steps have been run.
+
 **OQ1. Where does the repo-guardian under test run?**
 
-- (a) ✅ recommended: **the homelab dev install**, after each rc or GA is
-  deployed there. It is the real chart, both Apps and real webhooks, and
-  the runner reaches it only through its API.
-- (b) An ephemeral stack inside a GitHub Actions job (Temporal dev server
-  and Postgres). Runs on every PR, but both App keys become CI secrets of
-  a public repository and webhooks need a tunnel.
-- (c) (a) now, (b) later for a small smoke subset.
-- other:
+**Decided: the homelab dev installation**, with the real Apps and real
+webhooks, and a runner that uses only the API. An ephemeral stack in CI
+would put both App keys in a public repository's secrets and need a
+tunnel for webhooks.
 
 **OQ2. Where does the runner live?**
 
-- (a) ✅ recommended: **its own Go module under `tools/`**, like `rgctl`.
-  It needs nothing from `internal/`, and a tool that validates the product
-  should not compile against it.
-- (b) Go tests behind a build tag in the product module. Less to set up,
-  but it can import internals and stop being a black-box check.
-- other:
+**Decided: its own Go module under `tools/`**, independent of the
+product's internals, as `rgctl` is. A check that compiles against what it
+checks is not a black-box check.
 
 **OQ3. How are fixtures reset?**
 
-- (a) ✅ recommended: **in place**. Repository ids stay stable, so
-  repo-guardian's own history for the repository survives between runs and
-  the reset itself shows how it reacts to a force-pushed default branch.
-- (b) Delete and recreate each run. Cleanest state and it exercises
-  discovery and parking, but it churns ids and hits repository-creation
-  limits.
-- (c) In place by default, recreate for the scenarios about discovery.
-- other:
+**Decided: hybrid**, which was option (c), not the first recommendation
+of in-place only. A fixture is reused where its history is intended (the
+lifecycle scenarios) or controlled (isolated and multi-control scenarios,
+which end by letting repo-guardian close its own pull request). It is
+deleted and created where the scenario needs clean history or is about
+discovery. § Scenarios names the kind of each.
 
 **OQ4. Who resets the fixtures?**
 
-- (a) ✅ recommended: **a third GitHub App installed only on the test
-  org**, with Administration and Contents write. Its writes are
-  distinguishable from the Remediation App's in the canary counts, and it
-  holds nothing outside the test org.
-- (b) A maintainer personal access token. Nothing to register, but its
-  scope is every org the maintainer is in.
-- other:
+**Decided: a dedicated Fixture App on the test org**, with the scoped
+permissions in § Identities and permissions and the runner's allowlist in
+front of every write. A personal access token would reach every org its
+owner is in.
 
 **OQ5. What is one row of the matrix?**
 
-- (a) ✅ recommended: **control type, rule kind and remediation path**
-  (`pull_request`, `direct`, `recommend`, `workflow`, none), plus rows for
-  lifecycle behaviour (each hold, update-branch, close when compliant,
-  withdrawal). About 40 rows today.
-- (b) One row per control type. Readable, but "labels: passed" would hide
-  that `absent` was never run.
-- other:
+**Decided: control type × rule kind × remediation path, plus lifecycle
+rows.** When several scenarios cover a row the cell is the worst outcome
+with its counts, and `no scenario` and `not run` are never folded into
+another state (§ The matrix).
 
 **OQ6. Where is the matrix published?**
 
-- (a) ✅ recommended: **`COMPATIBILITY.md` at the root of this
-  repository**, generated and drift-gated, linked from the README.
-- (b) The test org's profile README only. Visible next to the fixtures,
-  but not versioned with the code it describes.
-- (c) Both, the org's copy pushed by the runner.
-- other:
+**Decided: both**, generated from the same versioned results: a root
+`COMPATIBILITY.md` and a page in the published docs, with one drift
+check. The first recommendation was the root file alone.
 
 **OQ7. Is the CI budget an assertion or a report?**
 
-- (a) ✅ recommended: **report and calibrate first, enforce later**.
-  Every scenario reports mutations, attributed runs and job time. A
-  scenario with two identical consecutive runs gets a measured budget:
-  exact where the mutation count is fixed, an upper bound where it
-  depends on timing. The first draft's exact counts were guesses, and its
-  sample assumed zero pushes under an unrestricted `push` trigger.
-- (b) An exact expected count per scenario from the start. Catches any
-  new write at once, but fails on delivery delay and on counts nobody has
-  measured.
-- (c) Report only, for good. Nothing ever fails, so growth is noticed
-  only by someone reading the table.
-- other:
+**Decided: report and calibrate first, enforce stable regression budgets
+later.** The first recommendation, an exact count asserted from the
+start, assumed numbers nobody had measured. § CI observation defines
+stable, and keeps exact counts for scenarios whose mutation count is
+fixed.
 
 **OQ8. Does a release wait for the suite?**
 
-- (a) ✅ recommended: **no; record only**. A GA release without a run
-  shows "not run" in its column. The suite depends on the homelab and on
-  GitHub being up, which should not block a fix.
-- (b) A GA tag needs a passing run on its last rc.
-- other:
+**Decided: advisory at first.** A release without a run shows `not run`
+and stays in the matrix. Once repeatability and availability are shown, a
+required smoke subset is proposed as its own decision (rollout step 8).
+
+**Still open.** These are findings to make, not choices:
+
+- Whether GitHub returns `bypass_actors` to an App with Administration
+  read (INV-0027 Observation 3).
+- Whether an App can create an org repository and then act on it under a
+  selected-repositories installation.
+- The minimum permission each Fixture App operation needs.
+- Whether creating a branch through the API starts a `push` workflow run
+  as well as the first commit does.
+- Whether the read API exposes enough of a remediation to count
+  mutations without reading GitHub's timeline.
 
 <!--docz:open-questions:end-->
 

@@ -1,0 +1,177 @@
+{
+  "version": "controls:42a50f05f8c10a15410e9a3b36adc03a3a2c5ca4b92d210d2a07d3d91efd969f",
+  "enterprise": {
+    "orgs": [
+      "donaldgifford",
+      "repo-guardian"
+    ],
+    "mode": "evaluate",
+    "controls": [
+      "protect_main@1",
+      "protect_release_tags@1",
+      "labels@1",
+      "merge_settings@1",
+      "security_settings@1",
+      "security_policy@1",
+      "license@1",
+      "codeowners@1",
+      "renovate@1"
+    ]
+  },
+  "orgs": [
+    {
+      "org": "repo-guardian",
+      "added": [
+        {
+          "control": "catalog_info@1"
+        },
+        {
+          "control": "custom_properties@1"
+        },
+        {
+          "control": "renovate_workflow@1"
+        },
+        {
+          "control": "retired_labels@1"
+        }
+      ],
+      "replaced": [
+        {
+          "control": "protect_main@1",
+          "with": "protect_main@2",
+          "reason": "the test org applies the ruleset directly"
+        },
+        {
+          "control": "merge_settings@1",
+          "with": "merge_settings@2",
+          "reason": "the test org applies settings directly"
+        }
+      ],
+      "excluded": [
+        {
+          "control": "license@1",
+          "reason": "test repositories carry no licence"
+        },
+        {
+          "control": "renovate@1",
+          "reason": "fixtures with nothing to update",
+          "block": "bare"
+        },
+        {
+          "control": "renovate_workflow@1",
+          "reason": "fixtures with nothing to update",
+          "block": "bare"
+        }
+      ],
+      "excluded_repos": [
+        {
+          "match": [
+            ".github",
+            "scratch-*"
+          ],
+          "reason": "org configuration and throwaway repositories"
+        }
+      ],
+      "repos": [
+        {
+          "label": "bare",
+          "match": [
+            "bare-*"
+          ]
+        }
+      ]
+    }
+  ],
+  "controls": [
+    {
+      "control": "catalog_info@1",
+      "title": "Backstage catalog entry",
+      "type": "catalog_info",
+      "revision": "20d1e85ee6af9895151fa83cc2c8cd1135ac82f65d457632e46ef130275e2884"
+    },
+    {
+      "control": "codeowners@1",
+      "title": "CODEOWNERS",
+      "type": "codeowners",
+      "revision": "c4d287e7406f96b5ef440605bb83fbe92ebe28034582f0cf3bec2e9222c2fd3e"
+    },
+    {
+      "control": "custom_properties@1",
+      "title": "Custom properties",
+      "type": "custom_properties",
+      "revision": "1845a8f1a8995ac26971cf1b3170142b0b03fc94f424f01bdc9662d89016a34d"
+    },
+    {
+      "control": "labels@1",
+      "title": "Labels",
+      "type": "labels",
+      "revision": "bd49589588633825c15bef35d79f0889ad988b94835cb72528639c35953392e9"
+    },
+    {
+      "control": "license@1",
+      "title": "Licence",
+      "type": "file",
+      "revision": "b3bbe4e3065449d2db609cdfd4c9bdfc77a838a15ee293ed56749a9cc75184f8"
+    },
+    {
+      "control": "merge_settings@1",
+      "title": "Merge settings",
+      "type": "repo_settings",
+      "revision": "4a71b53e0e400d3aacffc0c39556169f718c44f0cc08f258696f73ab8c20739c"
+    },
+    {
+      "control": "merge_settings@2",
+      "title": "Merge settings",
+      "type": "repo_settings",
+      "revision": "d7441d76398452b4706d8a274b5ae41139d5db76fdef7e9f1f429f30fceb1058"
+    },
+    {
+      "control": "protect_main@1",
+      "title": "Default branch ruleset",
+      "type": "branch_ruleset",
+      "revision": "ff7e9613b486b78ee391660299393d24a36cb57f461eedeca1bf8ed25610ab10"
+    },
+    {
+      "control": "protect_main@2",
+      "title": "Default branch ruleset",
+      "type": "branch_ruleset",
+      "revision": "cd70a576112ccf94cb5a8299c032fdc5ab3650a46516bcbab9860f9ab575b21e"
+    },
+    {
+      "control": "protect_release_tags@1",
+      "title": "Release tag ruleset",
+      "type": "branch_ruleset",
+      "revision": "10db924eb25ec826333320fa0b541fdccd9ac3321c2f6573a9a3e3f1cd7205ae"
+    },
+    {
+      "control": "renovate@1",
+      "title": "Renovate",
+      "type": "dependency_updates",
+      "revision": "926fa6638ae8525af2f8c1259c26f031b2dc6baa207d10ba51b468d7e1c55d5d"
+    },
+    {
+      "control": "renovate_workflow@1",
+      "title": "Renovate workflow",
+      "type": "file",
+      "revision": "b470a252f4cb9522a4e4715bbf278f4147380784795d96253f9a630594847bd1"
+    },
+    {
+      "control": "retired_labels@1",
+      "title": "Retired labels",
+      "type": "labels",
+      "revision": "4347033ee7e942f8f1d0bc390bd95795e1a0d61cda379158a28a07c9249be5aa"
+    },
+    {
+      "control": "security_policy@1",
+      "title": "Security policy",
+      "type": "file",
+      "revision": "eccd27b604090fb5292ec3c326f075b685cf8363cb1ef09e77ec394e0f64f163"
+    },
+    {
+      "control": "security_settings@1",
+      "title": "Security settings",
+      "type": "repo_settings",
+      "revision": "d0db6328701c3f8b265453b15bff0a9da40622cd329ea15c505099f5cb939c6e"
+    }
+  ]
+}

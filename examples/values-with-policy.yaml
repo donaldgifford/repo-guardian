@@ -154,6 +154,10 @@ policy:
           description = "The default branch needs a reviewed pull request and linear history"
           name        = "protect-main"
 
+          # bypass_actors is left out, and a field the declaration omits is not
+          # compared: who may bypass this ruleset is not checked. Declaring
+          # bypass_actors = [] requires that nobody can. Read INV-0027
+          # Observation 3 before relying on that under the Evaluation App.
           ruleset = {
             conditions = {
               ref_name = {

@@ -31,7 +31,7 @@ func examplesDir() string {
 // examples/policy/. A new example MUST be added here so it is loaded
 // through the strict loader and its summary pinned (DESIGN-0033
 // AR-0033-01: an example cannot diverge from its schema).
-var policyExamples = []string{"minimal", "full", "multi-org", "renovate", "enterprise"}
+var policyExamples = []string{"minimal", "full", "multi-org", "renovate", "enterprise", "homelab"}
 
 // TestPolicyExamples_Summary loads each example with every built-in
 // control type and compares its Summarize() with the committed golden

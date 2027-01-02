@@ -51,6 +51,7 @@ nav:
         - 'DESIGN-0037: Controls UI: org tree, findings, fleet panels and status changelog': design/0037-controls-ui-org-tree-findings-fleet-panels-and-status-changelog.md
         - 'DESIGN-0038: v2.0.0 GA cutover and identity-provider portability': design/0038-v200-ga-cutover-and-identity-provider-portability.md
         - 'DESIGN-0039: Adopting @donaldgifford/design-system in the UI': design/0039-adopting-donaldgifforddesign-system-in-the-ui.md
+        - 'DESIGN-0040: Live conformance suite in the test org and a published compatibility matrix': design/0040-live-conformance-suite-in-the-test-org-and-a-published.md
     - Implementation Plans:
         - Overview: impl/README.md
         - 'IMPL-0001: Repo Guardian Implementation Plan': impl/0001-repo-guardian-implementation-plan.md
@@ -118,6 +119,7 @@ nav:
         - 'INV-0024: Icon set for the UI': investigation/0024-icon-set-for-the-ui.md
         - 'INV-0025: Migrating the UI to the shared @donaldgifford/design-system package': investigation/0025-migrating-the-ui-to-the-shared-donaldgifforddesign-system.md
         - 'INV-0026: Upgrade design-system from 0.3.2 to 0.7.0 and move to npmjs': investigation/0026-upgrade-design-system-from-032-to-070-and-move-to-npmjs.md
+        - 'INV-0027: Candidate controls for repository setup, security settings and backlog age': investigation/0027-candidate-controls-for-repository-setup-security-settings-and.md
     - RFCs:
         - Overview: rfc/README.md
         - 'RFC-0001: Repo Compliance App (repo-guardian)': rfc/0001-repo-compliance-app-repo-guardian.md

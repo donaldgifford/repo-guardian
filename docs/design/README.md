@@ -72,5 +72,6 @@ docz create design "Your Design Title"
 | DESIGN-0037 | Controls UI: org tree, findings, fleet panels and status changelog | Implemented | 2026-10-18 | Donald Gifford | [0037-controls-ui-org-tree-findings-fleet-panels-and-status-changelog.md](0037-controls-ui-org-tree-findings-fleet-panels-and-status-changelog.md) |
 | DESIGN-0038 | v2.0.0 GA cutover and identity-provider portability | In Review | 2026-10-24 | Donald Gifford | [0038-v200-ga-cutover-and-identity-provider-portability.md](0038-v200-ga-cutover-and-identity-provider-portability.md) |
 | DESIGN-0039 | Adopting @donaldgifford/design-system in the UI | Implemented | 2026-11-16 | Donald Gifford | [0039-adopting-donaldgifforddesign-system-in-the-ui.md](0039-adopting-donaldgifforddesign-system-in-the-ui.md) |
+| DESIGN-0040 | Live conformance suite in the test org and a published compatibility matrix | Draft | 2027-01-02 | Donald Gifford | [0040-live-conformance-suite-in-the-test-org-and-a-published.md](0040-live-conformance-suite-in-the-test-org-and-a-published.md) |
 <!-- markdownlint-restore -->
 <!-- END DOCZ AUTO-GENERATED -->

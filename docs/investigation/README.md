@@ -39,6 +39,7 @@ Design docs, plans, and implementation docs can reference investigations by ID
 | INV-0024 | Icon set for the UI | Concluded | 2026-10-21 | Donald Gifford | [0024-icon-set-for-the-ui.md](0024-icon-set-for-the-ui.md) |
 | INV-0025 | Migrating the UI to the shared @donaldgifford/design-system package | Concluded | 2026-11-16 | Donald Gifford | [0025-migrating-the-ui-to-the-shared-donaldgifforddesign-system.md](0025-migrating-the-ui-to-the-shared-donaldgifforddesign-system.md) |
 | INV-0026 | Upgrade design-system from 0.3.2 to 0.7.0 and move to npmjs | Concluded | 2026-12-31 | Donald Gifford | [0026-upgrade-design-system-from-032-to-070-and-move-to-npmjs.md](0026-upgrade-design-system-from-032-to-070-and-move-to-npmjs.md) |
+| INV-0027 | Candidate controls for repository setup, security settings and backlog age | Open | 2027-01-02 | Donald Gifford | [0027-candidate-controls-for-repository-setup-security-settings-and.md](0027-candidate-controls-for-repository-setup-security-settings-and.md) |
 <!-- markdownlint-restore -->
 <!-- END DOCZ AUTO-GENERATED -->
 <!-- BEGIN DOCZ AUTO-GENERATED -->

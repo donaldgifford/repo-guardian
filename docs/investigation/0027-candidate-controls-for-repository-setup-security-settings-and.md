@@ -109,7 +109,7 @@ measuring before more orgs are added.
 | # | Ask | Today | What it needs |
 |---|---|---|---|
 | 1 | Default-branch ruleset | Yes, `branch_ruleset` | nothing; see Observation 2 for how to name it |
-| 1 | Release-tag ruleset | Yes, `branch_ruleset` with `target = "tag"` | nothing |
+| 1 | Release-tag ruleset | Yes, `branch_ruleset` with `target = "tag"`, `deletion` and `update` | nothing to declare it; enforcement is a live check (Observation 2) |
 | 2 | Labels | Yes, `labels` (`present`, `absent`) | nothing |
 | 3 | gh-secure: Dependabot alerts | Yes, `repo_settings` `vulnerability_alerts` | nothing |
 | 3 | gh-secure: branch protection | Yes, by ruleset (row 1) | legacy branch protection is not read |
@@ -151,6 +151,36 @@ Two things about the ruleset declaration that decide how it is written:
 - **Required status checks are not a fleet baseline.** Check names differ
   per repository and a definition takes literals only. They stay in the
   repository's own ruleset.
+
+**Release tags.** `protect_release_tags@1` declares `deletion` and
+`update` for `refs/tags/v*` with an empty bypass list and no `creation`
+rule. [Restrict updates](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#restrict-updates)
+is the rule that says "what this ref points at does not change"; the
+first version of the example used `non_fast_forward`, which stops a forced
+retarget but leaves moving a tag forward to a descendant commit allowed.
+This repository's own `release tags` ruleset uses `deletion` and
+`non_fast_forward` and has that gap.
+
+Loading proves the declaration is well formed, nothing more. The live
+checks (DESIGN-0040, scenario `release-tag-immutability`), against a
+fixture repository, each recording the push's result and GitHub's message:
+
+| Step | Ref | Expected |
+|---|---|---|
+| Create a tag | `v0.0.1` at commit A | accepted |
+| Move it to a descendant | `v0.0.1` to commit B, a child of A | rejected |
+| Retarget it by force | `v0.0.1` to commit C, unrelated to A | rejected |
+| Delete it | `v0.0.1` | rejected |
+| Create, move and delete an unrelated tag | `nightly-1` | all accepted |
+
+The control is `apply = "recommend"`, so repo-guardian does not install
+this ruleset. Before the steps, the fixture actor creates the ruleset
+from the definition through the rulesets API, reads it back, and
+confirms `enforcement` is `active` and that repo-guardian's next
+evaluation reports `exists` and `matches` as pass. The pushes are made by
+an identity that is not a bypass actor and not an org admin using admin
+bypass. Afterwards the fixture actor removes the ruleset before deleting
+`v0.0.1`, which is also the only way the fixture can be reset.
 
 **Nothing is written as shipped, for either owner.** The enterprise mode
 is `evaluate` and no org or `repos` block overrides it.

@@ -1,5 +1,5 @@
 {
-  "version": "controls:80a8950e31473bca4b34ad6d091b2e5fd70537accb6e073caea2b10b87e98254",
+  "version": "controls:42a50f05f8c10a15410e9a3b36adc03a3a2c5ca4b92d210d2a07d3d91efd969f",
   "enterprise": {
     "orgs": [
       "donaldgifford",
@@ -141,7 +141,7 @@
       "control": "protect_release_tags@1",
       "title": "Release tag ruleset",
       "type": "branch_ruleset",
-      "revision": "358b730abc037ff9ae318abd3ee34a06b6904a59ec5c0077d7963bb2e555b4fb"
+      "revision": "10db924eb25ec826333320fa0b541fdccd9ac3321c2f6573a9a3e3f1cd7205ae"
     },
     {
       "control": "renovate@1",

@@ -58,9 +58,10 @@ real org sees it.
   scenarios, not runner code.
 - A generated `COMPATIBILITY.md` says, per release, which scenarios
   passed, failed or were not run.
-- Each scenario records how many workflow runs repo-guardian's writes
-  triggered in the fixture repository, by event, and fails when the count
-  exceeds the scenario's budget.
+- Each scenario records the GitHub mutations repo-guardian made, the
+  workflow runs attributable to them and those runs' job time, as three
+  separate measures. Counts are reported and calibrated first; a measured
+  budget is enforced only on scenarios shown to be stable.
 - Fixture repositories are created and reset from the spec, so a run
   starts from a known state.
 
@@ -101,8 +102,10 @@ of it has been measured:
 - The evaluator writes nothing, so a check alone cannot start a workflow.
 - The remediator acts with an App installation token. Unlike
   `GITHUB_TOKEN`, events caused by an App token do start workflows.
-- A commit to `repo-guardian/<slug>` starts `pull_request` (`opened`,
-  `synchronize`) workflows, and `push` workflows with no branch filter.
+- Opening a remediation pull request is four writes (create the branch,
+  commit, open, label), and each can start a workflow: `create`, `push`
+  for the new ref and again for the commit, `pull_request: opened`,
+  `labeled`. § CI observation has the full table.
 - When a remediation run finds its branch behind the default branch it
   calls update-branch (`prRun.rebase`). That is a merge commit and one
   more `synchronize` run.
@@ -135,7 +138,9 @@ expect:
   after_merge:
     evaluation: { codeowners@1: { exists: pass } }
     pull_request: closed
-  ci_budget: { pull_request: 1, push: 0, issue_comment: 0 }
+  ci:
+    mode: report                 # report | enforce, see CI observation
+    predicted: { create: 1, push: 2, "pull_request/opened": 1 }
 ```
 
 `covers` is the matrix row. A scenario may have steps (merge the PR, push
@@ -150,16 +155,107 @@ settings, rulesets, labels, custom properties and closes leftover pull
 requests. The policy's `scratch-*`, `eval-*` and `bare-*` patterns are
 exercised by repositories with those names.
 
-### The CI canary
+### CI observation
 
-Every fixture repository carries one workflow that subscribes to every
-event repo-guardian can cause (`push`, `pull_request` with all types,
-`pull_request_target`, `issue_comment`, `label`, `create`) and does
-nothing but name its run after the event, action and actor. The runner
-lists the repository's workflow runs for the scenario's time window and
-counts those whose actor is the Remediation App's bot. That count against
-`ci_budget` is the CI-cost assertion. The canary job itself is a few
-seconds on a public repository, so measuring costs nothing.
+Three things are measured and kept apart, because only the last one is
+money:
+
+| Measure | What it is | Where it comes from |
+|---|---|---|
+| GitHub mutations | every write repo-guardian made in the scenario: ref created, commit, pull request opened, edited, labelled, commented, closed, update-branch, label, ruleset, setting, property | the pull request's timeline, the branch's commits and, where the API exposes it, repo-guardian's own remediation record |
+| Attributable workflow runs | runs of the canary workflow that one of those mutations started | the fixture repository's workflow runs |
+| Elapsed job time | the time those runs' jobs took | the runs' jobs |
+
+A mutation is not a run: most mutations start nothing in a repository
+whose workflows do not subscribe to that event, and one mutation can
+start several. The matrix reports all three per scenario.
+
+**What the code predicts**, read from `internal/activities/remediate_pr.go`
+and not yet measured, for the simplest case of one control opening one
+pull request:
+
+| Mutation | Call | Event a workflow can subscribe to |
+|---|---|---|
+| create the branch | `CreateRef` | `create`, and `push` for the new ref |
+| commit the files | `Commit` (`createCommitOnBranch`) | `push` |
+| open the pull request | `CreatePullRequest` | `pull_request: opened` |
+| label it | `AddPRLabels`, when the control's `pr` block renders labels | `pull_request: labeled` per label, and `label: created` for a label the repository lacked |
+
+and later in the pull request's life: a delta commit (`push`,
+`pull_request: synchronize`) followed by a title and body rewrite
+(`pull_request: edited`); update-branch (`push`, `synchronize`); the
+sticky comment (`issue_comment: created`, then `edited` on every repeat,
+because `prRun.sticky` does not compare before writing); a re-pointed
+base (`pull_request: edited`); the close (`pull_request: closed`). Direct
+API remediation raises `label`, and nothing for a setting, a property or
+a ruleset that a workflow can subscribe to apart from
+`repository_ruleset`, which is a webhook event only.
+
+So a repository with an unfiltered `on: push` workflow is predicted to run
+it **twice** when a remediation pull request opens, once for the new ref
+and once for the commit, beside its `pull_request` run. Whether GitHub
+delivers both is one of the first things the suite records.
+
+**The canary.** Every fixture repository carries one workflow,
+`.github/workflows/rg-canary.yml`, on the default branch:
+
+- It subscribes to `push` (all branches and tags), `create`,
+  `pull_request` with every activity type, `issue_comment` and `label`.
+  It does not use `pull_request_target`.
+- Its one job has `permissions: {}`, uses no secret, no action and no
+  checkout, and runs a single `echo`. It executes nothing from a pull
+  request.
+- `run-name` carries the event, the action, the ref and the SHA, so a run
+  can be matched to a mutation without opening its log.
+
+Because `push` is unrestricted, the canary also runs for the fixture
+actor's own pushes during a reset. That is why a run is never counted
+unless it is attributed.
+
+**Attribution.** A run counts for a scenario step when all of these hold:
+
+1. it is a run of the canary, matched by workflow **id**, not name;
+2. its actor and triggering actor are the Remediation App's bot, matched
+   by the bot's user id (the same authority `prRun.isOwn` uses);
+3. it was created inside the step's window, which opens when the step is
+   triggered and closes when observation settles;
+4. where the event carries one, its head SHA or pull request number is
+   one the step produced.
+
+Runs are deduplicated by run id. A rerun is the same run id with a higher
+attempt: only attempt 1 is counted, and a scenario whose runs show a
+later attempt is flagged, since nobody should be rerunning fixtures.
+A run that passes 1 and 3 but not 2 is recorded as someone else's and
+counted separately, so a fixture-actor push is visible and never silently
+dropped.
+
+**Settling.** Workflow runs appear seconds to minutes after the mutation.
+After a step completes the runner polls until the attributed set has not
+changed for a quiet period, up to a bound (defaults: 60 seconds quiet, 10
+minutes at most; both per scenario). If the bound passes while a run is
+still queued, or a mutation that must start a run has none, the
+observation is **inconclusive**. Inconclusive is its own cell in the
+matrix: it is neither a pass nor a zero.
+
+**Job time.** The canary's job takes a few seconds, so its time says
+nothing about cost; the count does. Elapsed job time is recorded for
+completeness and becomes meaningful only in a scenario that gives the
+fixture a workflow of known length.
+
+**From report to budget.** Counts are reported first and asserted later:
+
+1. *Report.* Every scenario records the three measures. Nothing fails on
+   a count. A scenario's `ci` block carries `predicted`, from the table
+   above, so a surprise is visible as a difference.
+2. *Calibrate.* A scenario is stable when two consecutive runs of the
+   suite give identical attributed counts with no inconclusive
+   observation.
+3. *Enforce.* A stable scenario gets a `budget` taken from its measured
+   counts. An exact count is used only where the number of mutations is
+   fixed by the scenario (one control, one pull request, no
+   update-branch). Where it depends on timing, such as how often the
+   default branch moves, the budget is an upper bound. Exceeding a budget
+   fails the scenario; an inconclusive observation never does.
 
 ### The runner
 
@@ -170,10 +266,12 @@ seconds on a public repository, so measuring costs nothing.
 3. Compare rule statuses, then the GitHub state (pull request, files,
    ruleset, settings, labels, properties) with `expect`.
 4. Run the scenario's steps, repeating 2 and 3.
-5. Count canary runs and compare with `ci_budget`.
+5. Wait for CI observation to settle, then record mutations, attributed
+   canary runs and job time. Compare with the scenario's `budget` only
+   when its `ci.mode` is `enforce`.
 6. Write one result record: scenario id, `covers`, outcome, repo-guardian
-   version (from `/status`), the chart version, the date, and the observed
-   CI counts.
+   version (from `/status`), the chart version, the date, and the three
+   CI measures, or `inconclusive`.
 
 The runner talks only to repo-guardian's API and to GitHub. It does not
 import the product's packages and does not reach Temporal or Postgres.
@@ -293,11 +391,17 @@ No schema change. The result record is a JSON file per version.
 
 **OQ7. Is the CI budget an assertion or a report?**
 
-- (a) ✅ recommended: **an assertion with an exact expected count** per
-  scenario. A new write that starts a workflow then fails the scenario
-  that should have caught it.
-- (b) Report only. Nothing fails, so growth is noticed only by someone
-  reading the table.
+- (a) ✅ recommended: **report and calibrate first, enforce later**.
+  Every scenario reports mutations, attributed runs and job time. A
+  scenario with two identical consecutive runs gets a measured budget:
+  exact where the mutation count is fixed, an upper bound where it
+  depends on timing. The first draft's exact counts were guesses, and its
+  sample assumed zero pushes under an unrestricted `push` trigger.
+- (b) An exact expected count per scenario from the start. Catches any
+  new write at once, but fails on delivery delay and on counts nobody has
+  measured.
+- (c) Report only, for good. Nothing ever fails, so growth is noticed
+  only by someone reading the table.
 - other:
 
 **OQ8. Does a release wait for the suite?**

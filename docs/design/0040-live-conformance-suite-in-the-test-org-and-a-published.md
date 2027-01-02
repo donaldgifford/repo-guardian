@@ -155,6 +155,88 @@ settings, rulesets, labels, custom properties and closes leftover pull
 requests. The policy's `scratch-*`, `eval-*` and `bare-*` patterns are
 exercised by repositories with those names.
 
+### Identities and permissions
+
+Four identities take part. None holds another's key.
+
+| Identity | What it is | Installed on |
+|---|---|---|
+| Evaluation App | the homelab's, read-only | every managed owner |
+| Remediation App | the homelab's | every managed owner |
+| Fixture App | new, for this suite | the test org only |
+| Runner | a process holding the Fixture App's key and an OIDC client for repo-guardian's API | n/a |
+
+Operations by identity. "Verified" says whether the permission has been
+observed to be enough for that endpoint; nothing here has been verified
+with an App token for this suite, and every "no" is a task for the first
+rollout step.
+
+| Operation | Identity | GitHub permission | Verified |
+|---|---|---|---|
+| Read files, settings, rulesets, labels, property values | Evaluation App | Metadata, Contents, Pull requests and Administration read | INV-0022, for the controls line |
+| Read the org's property schema | Evaluation App | Custom properties (organization) read | INV-0022 |
+| Read `bypass_actors` of a ruleset | Evaluation App | Administration read | **no**; INV-0027 Observation 3 |
+| Branch, commit, open, edit, comment on and close pull requests | Remediation App | Contents and Pull requests write | IMPL-0030's unit suite only |
+| Commit a workflow file | Remediation App | Workflows write | no |
+| Apply a setting or a ruleset directly | Remediation App | Administration write | no |
+| Create, change or delete a label | Remediation App | Issues write | no |
+| Set a repository's property values | Remediation App | Custom properties write | no |
+| Create or delete a fixture repository | Fixture App | Administration write | no; whether an App can create an org repository it is then installed on needs checking |
+| Restore files, branches and tags | Fixture App | Contents write | no |
+| Write the canary and any fixture workflow file | Fixture App | Workflows write, beside Contents | no |
+| Restore settings; create, change and remove repository rulesets; switch Dependabot alerts | Fixture App | Administration write | no |
+| Restore labels | Fixture App | Issues write (Pull requests write also serves the label endpoints) | no |
+| Close leftover pull requests and delete their branches | Fixture App | Pull requests write, and Contents write for the ref | no |
+| Restore a repository's property values | Fixture App | Custom properties write | no |
+| List workflow runs and their jobs | Runner, with the Fixture App's token | Actions read | no |
+| Read pull requests, timelines, commits, rulesets and settings to compare with `expect` | Runner, with the Fixture App's token | covered by the write permissions above | no |
+| Trigger an evaluation and read results | Runner, as an OIDC client | repo-guardian's API, authorised for the `repo-guardian` org only | no |
+| Read the same ruleset as each homelab App (Observation 3's check) | a maintainer, by hand | each App's own installation token | no |
+
+Administration and Contents write alone do not cover a reset: the canary
+needs Workflows, closing pull requests needs Pull requests, labels need
+Issues, property values need Custom properties, and reading runs needs
+Actions.
+
+**Not the Fixture App's job.** The org's custom property *schema*
+(`Owner`, `Component`, `JiraProject`) is created once by an org owner.
+The Fixture App has no organization permission, so it can set a
+repository's values and cannot change what properties exist. Installing
+the homelab Apps on the test org and registering the Fixture App are also
+done by hand.
+
+**Confinement.** Two layers, because an App installed on an org can
+otherwise reach every repository in it:
+
+- *Installation.* The Fixture App is installed on the test org and on no
+  other owner. Whether it can be limited to selected repositories and
+  still create new ones is untested; if it cannot, it is installed on all
+  repositories of the test org, which holds nothing but fixtures.
+- *Allowlist.* The runner refuses to write to a repository unless its
+  owner is the configured test org, it is named by a scenario in the
+  spec, and its name matches the fixture patterns (`conf-*`, `bare-*`,
+  `eval-*`, `scratch-*`). `test` and `.github` match none and are never
+  touched. The check is in one function every write goes through, and a
+  test shows it refuses.
+
+**Restoring protected refs.** After a direct apply, a fixture's default
+branch is protected by `repo-guardian/protect-main`, and after the tag
+scenario `v*` tags cannot move. The Fixture App is deliberately not a
+bypass actor on any ruleset: a bypass entry would change the very list
+the bypass scenarios assert on. So a reset removes protection first:
+
+1. close leftover pull requests;
+2. delete every repository ruleset on the fixture (all of them: a fixture
+   has none the spec did not declare);
+3. restore the default branch, other branches and tags to the spec,
+   deleting what the spec does not name;
+4. restore settings, labels and property values;
+5. create the rulesets the scenario's initial state declares, if any.
+
+Between 2 and 5 the fixture is unprotected, which is acceptable for a
+repository that holds only fixture content and is why no real repository
+may ever match the allowlist.
+
 ### CI observation
 
 Three things are measured and kept apart, because only the last one is
